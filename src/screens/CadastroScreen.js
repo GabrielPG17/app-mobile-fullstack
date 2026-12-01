@@ -11,6 +11,7 @@ import {
 
 import { Ionicons } from '@expo/vector-icons';
 import colors from '../styles/colors';
+import { authService } from '../services/api';
 
 export default function CadastroScreen({ navigation }) {
   const [nome, setNome] = useState('');
@@ -18,7 +19,7 @@ export default function CadastroScreen({ navigation }) {
   const [senha, setSenha] = useState('');
   const [confirmarSenha, setConfirmarSenha] = useState('');
 
-  function cadastrar() {
+  async function cadastrar() {
     if (!nome.trim() || !email.trim() || !senha || !confirmarSenha) {
       alert('Preencha todos os campos.');
       return;
@@ -39,8 +40,13 @@ export default function CadastroScreen({ navigation }) {
       return;
     }
 
-    alert('Cadastro validado! A integração com o backend será feita depois.');
-    navigation.navigate('Login');
+    try {
+      await authService.cadastrar(nome.trim(), email.trim(), senha);
+      alert('Cadastro realizado com sucesso! Agora faça seu login.');
+      navigation.navigate('Login');
+    } catch (erro) {
+      alert(erro.message);
+    }
   }
 
   return (

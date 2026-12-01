@@ -10,6 +10,7 @@ import {
 
 import { Ionicons } from "@expo/vector-icons";
 import colors from "../styles/colors";
+import { lerUsuario } from "../services/api";
 
 const opcoes = [
   {
@@ -64,7 +65,7 @@ export default function HomeScreen({ navigation }) {
             size={20}
             color={colors.primary}
           />
-          <Text style={styles.userText}>Olá, usuário!</Text>
+          <Text style={styles.userText}>Olá, {lerUsuario()?.nome ?? "usuário"}!</Text>
         </TouchableOpacity>
       </View>
 

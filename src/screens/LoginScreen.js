@@ -11,19 +11,30 @@ import {
 
 import { Ionicons } from '@expo/vector-icons';
 import colors from '../styles/colors';
+import { authService, salvarUsuario } from '../services/api';
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [carregando, setCarregando] = useState(false);
 
-  function entrar() {
+  async function entrar() {
     if (!email.trim() || !senha.trim()) {
       alert('Preencha seu email e sua senha.');
       return;
     }
 
-    navigation.replace('Principal');
+    setCarregando(true);
+    try {
+      const usuario = await authService.login(email.trim(), senha);
+      salvarUsuario(usuario);
+      navigation.replace('Principal');
+    } catch (erro) {
+      alert(erro.message);
+    } finally {
+      setCarregando(false);
+    }
   }
 
   return (
@@ -88,8 +99,8 @@ export default function LoginScreen({ navigation }) {
           <Text style={styles.forgotText}>Esqueceu sua senha?</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.button} onPress={entrar}>
-          <Text style={styles.buttonText}>Entrar</Text>
+        <TouchableOpacity style={styles.button} onPress={entrar} disabled={carregando}>
+          <Text style={styles.buttonText}>{carregando ? 'Entrando...' : 'Entrar'}</Text>
           <Ionicons name="arrow-forward" size={20} color={colors.white} />
         </TouchableOpacity>
 

@@ -9,6 +9,7 @@ import LoginScreen from '../screens/LoginScreen';
 import CadastroScreen from '../screens/CadastroScreen';
 import HomeScreen from '../screens/HomeScreen';
 import CategoriasScreen from '../screens/CategoriasScreen';
+import PlanosScreen from '../screens/PlanosScreen';
 
 import colors from '../styles/colors';
 
@@ -59,7 +60,7 @@ function MainTabs() {
       <Tab.Screen name="Inicio" component={HomeScreen} />
       <Tab.Screen name="Receitas" component={HomeScreen} />
       <Tab.Screen name="Categorias" component={HomeScreen} />
-      <Tab.Screen name="Planos" component={HomeScreen} />
+      <Tab.Screen name="Planos" component={PlanosScreen} />
       <Tab.Screen name="Perfil" component={HomeScreen} />
     </Tab.Navigator>
   );
