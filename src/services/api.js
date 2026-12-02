@@ -19,9 +19,11 @@ export function limparUsuario() {
 }
 
 export class ErroApi extends Error {
-  constructor(status, mensagem) {
+  constructor(status, mensagem, campos) {
     super(mensagem);
     this.status = status;
+    // Erros por campo vindos do back, ex.: { nome: 'Nome inválido' }
+    this.campos = campos;
   }
 }
 
@@ -32,7 +34,8 @@ const MENSAGENS = {
   409: 'Este e-mail já está cadastrado.',
 };
 
-async function pedir(caminho, opcoes = {}) {
+// detalhado: usa a mensagem e os erros por campo que o back devolve no corpo do erro.
+async function pedir(caminho, opcoes = {}, detalhado = false) {
   const usuario = usuarioAtual;
   let resposta;
 
@@ -50,7 +53,17 @@ async function pedir(caminho, opcoes = {}) {
   }
 
   if (!resposta.ok) {
-    throw new ErroApi(resposta.status, MENSAGENS[resposta.status] ?? `Erro ${resposta.status}.`);
+    let corpo = {};
+    if (detalhado) {
+      corpo = await resposta.json().catch(() => ({}));
+    }
+    const mensagem =
+      corpo.mensagem ??
+      corpo.message ??
+      corpo.detail ??
+      MENSAGENS[resposta.status] ??
+      `Erro ${resposta.status}.`;
+    throw new ErroApi(resposta.status, mensagem, corpo.campos);
   }
 
   if (resposta.status === 204) {
@@ -98,4 +111,20 @@ export const planoService = {
 
   removerRefeicao: (planoId, refeicaoId) =>
     pedir(`/api/planos/${planoId}/refeicoes/${refeicaoId}`, { method: 'DELETE' }),
+};
+
+export const perfilService = {
+  buscar: () => pedir('/api/perfil/me', {}, true),
+
+  atualizar: (dados) =>
+    pedir('/api/perfil/me', { method: 'PUT', body: JSON.stringify(dados) }, true),
+};
+
+export const contaService = {
+  alterarSenha: (senhaAtual, novaSenha, confirmarSenha) =>
+    pedir(
+      '/api/conta/alterar-senha',
+      { method: 'POST', body: JSON.stringify({ senhaAtual, novaSenha, confirmarSenha }) },
+      true
+    ),
 };
