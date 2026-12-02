@@ -10,13 +10,17 @@ import CadastroScreen from '../screens/CadastroScreen';
 import HomeScreen from '../screens/HomeScreen';
 import CategoriasScreen from '../screens/CategoriasScreen';
 import PlanosScreen from '../screens/PlanosScreen';
+import PerfilScreen from '../screens/PerfilScreen';
+import ConfiguracoesScreen from '../screens/ConfiguracoesScreen';
 
-import colors from '../styles/colors';
+import { useTema } from '../context/TemaContext';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 function MainTabs() {
+  const { cores: colors } = useTema();
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -61,12 +65,14 @@ function MainTabs() {
       <Tab.Screen name="Receitas" component={HomeScreen} />
       <Tab.Screen name="Categorias" component={CategoriasScreen} />
       <Tab.Screen name="Planos" component={PlanosScreen} />
-      <Tab.Screen name="Perfil" component={HomeScreen} />
+      <Tab.Screen name="Perfil" component={PerfilScreen} />
     </Tab.Navigator>
   );
 }
 
 export default function AppNavigator() {
+  const { cores: colors } = useTema();
+
   return (
     <Stack.Navigator
       initialRouteName="Login"
@@ -92,6 +98,17 @@ export default function AppNavigator() {
         name="Categorias"
         component={CategoriasScreen}
         options={{ headerShown: true, title: 'Categorias' }}
+      />
+      <Stack.Screen
+        name="Configuracoes"
+        component={ConfiguracoesScreen}
+        options={{
+          headerShown: true,
+          title: 'Configurações',
+          headerTintColor: colors.primary,
+          headerStyle: { backgroundColor: colors.background },
+          headerTitleStyle: { color: colors.text },
+        }}
       />
     </Stack.Navigator>
   );
