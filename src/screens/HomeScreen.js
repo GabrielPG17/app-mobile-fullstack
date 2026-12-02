@@ -32,17 +32,6 @@ const opcoes = [
     tela: "Planos",
   },
 ];
-const categorias = [
-  { name: "Entradas", emoji: "🥟" },
-  { name: "Saladas", emoji: "🥗" },
-  { name: "Sopas e caldos", emoji: "🍲" },
-  { name: "Massas", emoji: "🍝" },
-  { name: "Carnes", emoji: "🥩" },
-  { name: "Peixes e frutos do mar", emoji: "🐟" },
-  { name: "Lanches e salgados", emoji: "🥪" },
-  { name: "Sobremesas", emoji: "🍮" },
-  { name: "Bebidas", emoji: "🍹" },
-];
 export default function HomeScreen({ navigation }) {
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>

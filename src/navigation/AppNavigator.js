@@ -42,7 +42,7 @@ function MainTabs() {
           const icons = {
             Inicio: 'home-outline',
             Receitas: 'restaurant-outline',
-            Ingredientes: 'leaf-outline',
+            Categorias: 'grid-outline',
             Planos: 'calendar-outline',
             Perfil: 'person-outline',
           };
@@ -59,7 +59,7 @@ function MainTabs() {
     >
       <Tab.Screen name="Inicio" component={HomeScreen} />
       <Tab.Screen name="Receitas" component={HomeScreen} />
-      <Tab.Screen name="Categorias" component={HomeScreen} />
+      <Tab.Screen name="Categorias" component={CategoriasScreen} />
       <Tab.Screen name="Planos" component={PlanosScreen} />
       <Tab.Screen name="Perfil" component={HomeScreen} />
     </Tab.Navigator>
