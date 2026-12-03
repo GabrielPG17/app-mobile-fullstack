@@ -1,25 +1,35 @@
+
 import React from 'react';
 import {
- View,
- Text,
- FlatList,
- TouchableOpacity,
- StyleSheet 
+  View,
+  Text,
+  FlatList,
+  TouchableOpacity,
+  StyleSheet,
 } from 'react-native';
+
 import colors from '../styles/colors';
 
 const categorias = [
-  {id: "entradas", name: "Entradas", emoji: "🥟"},
-  {id: "saladas", name: "Saladas", emoji: "🥗" },
-  {id: "sopas", name: "Sopas e caldos", emoji: "🍲"},
-  {id:"massas", name: "Massas", emoji: "🍝"},
-  {id: "carnes", name:"Carnes", emoji: "🥩"},
-  {id: "peixes", name: "Peixes e frutos do mar", emoji: "🐟"},
-  {id:"lanches", name: "Lanches e salgados", emoji: "🥪"},
-  {id: "sobremesas", name:"Sobremesas", emoji: "🍮"},
-  {id: "bebidas", name: "Bebidas", emoji: "🍹"},
+  { id: 'entradas', nome: 'Entradas', emoji: '🥟' },
+  { id: 'saladas', nome: 'Saladas', emoji: '🥗' },
+  { id: 'sopas', nome: 'Sopas e caldos', emoji: '🍲' },
+  { id: 'massas', nome: 'Massas', emoji: '🍝' },
+  { id: 'carnes', nome: 'Carnes', emoji: '🥩' },
+  { id: 'peixes', nome: 'Peixes e frutos do mar', emoji: '🐟' },
+  { id: 'lanches', nome: 'Lanches e salgados', emoji: '🥪' },
+  { id: 'sobremesas', nome: 'Sobremesas', emoji: '🍮' },
+  { id: 'bebidas', nome: 'Bebidas', emoji: '🍹' },
 ];
+
 export default function CategoriasScreen({ navigation }) {
+  function abrirCategoria(categoria) {
+    navigation.navigate('Receitas', {
+      categoria: categoria.nome,
+      categoriaId: categoria.id,
+    });
+  }
+
   return (
     <View style={styles.container}>
       <FlatList
@@ -27,11 +37,12 @@ export default function CategoriasScreen({ navigation }) {
         keyExtractor={(item) => item.id}
         numColumns={2}
         columnWrapperStyle={styles.row}
+        contentContainerStyle={styles.lista}
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.card}
             activeOpacity={0.8}
-            onPress={() => navigation.navigate('Receitas', { categoria: item.nome })}
+            onPress={() => abrirCategoria(item)}
           >
             <Text style={styles.emoji}>{item.emoji}</Text>
             <Text style={styles.nome}>{item.nome}</Text>
@@ -43,29 +54,38 @@ export default function CategoriasScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background, padding: 16 },
-  row: { justifyContent: 'space-between' },
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+    padding: 16,
+  },
+  lista: {
+    paddingBottom: 20,
+  },
+  row: {
+    justifyContent: 'space-between',
+  },
   card: {
     flex: 1,
     margin: 6,
-    paddingVertical: 28,
-    borderRadius: 16,
+    minHeight: 125,
+    padding: 16,
+    borderRadius: 14,
     alignItems: 'center',
-    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
     elevation: 3,
   },
-  emoji: { fontSize: 36, marginBottom: 8 },
-  nome: { fontSize: 16, fontWeight: '600', color: '#fff' },
-  
-  card: {
-  flex: 1,
-  margin: 6,
-  paddingVertical: 28,
-  borderRadius: 14,
-  alignItems: 'center',
-  backgroundColor: colors.white,
-  borderWidth: 1,
-  borderColor: colors.border,
-},
-nome: { fontSize: 15, fontWeight: 'bold', color: colors.primary },
+  emoji: {
+    fontSize: 36,
+    marginBottom: 8,
+  },
+  nome: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: colors.primary,
+    textAlign: 'center',
+  },
 });

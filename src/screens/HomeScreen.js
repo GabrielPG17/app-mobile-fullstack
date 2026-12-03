@@ -1,4 +1,5 @@
-import React from "react";
+
+import React from 'react';
 import {
   View,
   Text,
@@ -6,37 +7,61 @@ import {
   TouchableOpacity,
   StyleSheet,
   StatusBar,
-} from "react-native";
+} from 'react-native';
 
-import { Ionicons } from "@expo/vector-icons";
-import colors from "../styles/colors";
-import { lerUsuario } from "../services/api";
+import { Ionicons } from '@expo/vector-icons';
+import colors from '../styles/colors';
+import { lerUsuario } from '../services/api';
 
+// Categorias exibidas na tela inicial.
+const categorias = [
+  { id: 'entradas', nome: 'Entradas', emoji: '🥟' },
+  { id: 'saladas', nome: 'Saladas', emoji: '🥗' },
+  { id: 'sopas', nome: 'Sopas e caldos', emoji: '🍲' },
+  { id: 'massas', nome: 'Massas', emoji: '🍝' },
+  { id: 'carnes', nome: 'Carnes', emoji: '🥩' },
+  { id: 'peixes', nome: 'Peixes e frutos do mar', emoji: '🐟' },
+  { id: 'lanches', nome: 'Lanches e salgados', emoji: '🥪' },
+  { id: 'sobremesas', nome: 'Sobremesas', emoji: '🍮' },
+  { id: 'bebidas', nome: 'Bebidas', emoji: '🍹' },
+];
+
+// Opções principais do aplicativo.
 const opcoes = [
   {
-    titulo: "Minhas Receitas",
-    descricao: "Organize suas receitas favoritas.",
-    icone: "restaurant-outline",
-    tela: "Receitas",
+    titulo: 'Minhas Receitas',
+    descricao: 'Organize suas receitas favoritas.',
+    icone: 'restaurant-outline',
+    tela: 'Receitas',
   },
   {
-    titulo: "Categorias",
-    descricao: "Organize suas categorias de receitas.",
-    icone: "grid-outline",
-    tela: "Categorias",
+    titulo: 'Categorias',
+    descricao: 'Organize suas categorias de receitas.',
+    icone: 'grid-outline',
+    tela: 'Categorias',
   },
   {
-    titulo: "Meus Planos",
-    descricao: "Organize suas refeições durante a semana.",
-    icone: "calendar-outline",
-    tela: "Planos",
+    titulo: 'Meus Planos',
+    descricao: 'Organize suas refeições durante a semana.',
+    icone: 'calendar-outline',
+    tela: 'Planos',
   },
 ];
-export default function HomeScreen({ navigation }) {
-  return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <StatusBar backgroundColor={colors.background} barStyle="dark-content" />
 
+export default function HomeScreen({ navigation }) {
+  const usuario = lerUsuario();
+
+  return (
+    <ScrollView
+      style={styles.container}
+      showsVerticalScrollIndicator={false}
+    >
+      <StatusBar
+        backgroundColor={colors.background}
+        barStyle="dark-content"
+      />
+
+      {/* Cabeçalho */}
       <View style={styles.header}>
         <View>
           <Text style={styles.pageTitle}>Painel Inicial</Text>
@@ -47,29 +72,39 @@ export default function HomeScreen({ navigation }) {
 
         <TouchableOpacity
           style={styles.userButton}
-          onPress={() => navigation.navigate("Perfil")}
+          onPress={() => navigation.navigate('Perfil')}
         >
           <Ionicons
             name="person-circle-outline"
             size={20}
             color={colors.primary}
           />
-          <Text style={styles.userText}>Olá, {lerUsuario()?.nome ?? "usuário"}!</Text>
+
+          <Text style={styles.userText}>
+            Olá, {usuario?.nome ?? 'usuário'}!
+          </Text>
         </TouchableOpacity>
       </View>
 
+      {/* Banner de boas-vindas */}
       <View style={styles.banner}>
-        <Text style={styles.bannerTitle}>Bem-vindo ao ReceitasJA!</Text>
+        <Text style={styles.bannerTitle}>
+          Bem-vindo ao ReceitasJA!
+        </Text>
 
         <Text style={styles.bannerDescription}>
           Descubra receitas, organize ingredientes e planeje suas refeições.
         </Text>
       </View>
+
+      {/* Categorias */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Categorias</Text>
 
-          <TouchableOpacity onPress={() => navigation.navigate("Categorias")}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Categorias')}
+          >
             <Text style={styles.seeAll}>Ver todas</Text>
           </TouchableOpacity>
         </View>
@@ -77,37 +112,51 @@ export default function HomeScreen({ navigation }) {
         <View style={styles.chipsWrap}>
           {categorias.map((cat) => (
             <TouchableOpacity
-              key={cat.name}
+              key={cat.id}
               style={styles.chip}
               onPress={() =>
-                navigation.navigate("Receitas", { categoria: cat.name })
+                navigation.navigate('Receitas', {
+                  categoria: cat.nome,
+                  categoriaId: cat.id,
+                })
               }
             >
               <Text style={styles.chipText}>
-                {cat.emoji} {cat.name}
+                {cat.emoji} {cat.nome}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
       </View>
 
+      {/* Ferramentas */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Acesse suas ferramentas</Text>
+        <Text style={styles.sectionTitle}>
+          Acesse suas ferramentas
+        </Text>
 
-        {opcoes.map((item, index) => (
+        {opcoes.map((item) => (
           <TouchableOpacity
-            key={index}
+            key={item.tela}
             style={styles.card}
             onPress={() => navigation.navigate(item.tela)}
           >
             <View style={styles.cardIcon}>
-              <Ionicons name={item.icone} size={27} color={colors.primary} />
+              <Ionicons
+                name={item.icone}
+                size={27}
+                color={colors.primary}
+              />
             </View>
 
             <View style={styles.cardContent}>
-              <Text style={styles.cardTitle}>{item.titulo}</Text>
+              <Text style={styles.cardTitle}>
+                {item.titulo}
+              </Text>
 
-              <Text style={styles.cardDescription}>{item.descricao}</Text>
+              <Text style={styles.cardDescription}>
+                {item.descricao}
+              </Text>
             </View>
 
             <Ionicons
@@ -119,6 +168,7 @@ export default function HomeScreen({ navigation }) {
         ))}
       </View>
 
+      {/* Rodapé */}
       <View style={styles.footer}>
         <Text style={styles.footerText}>
           ReceitasJA - Organize sua alimentação.
@@ -138,14 +188,14 @@ const styles = StyleSheet.create({
   header: {
     marginTop: 55,
     marginBottom: 25,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
 
   pageTitle: {
     fontSize: 23,
-    fontWeight: "bold",
+    fontWeight: 'bold',
     color: colors.text,
   },
 
@@ -160,14 +210,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 10,
     borderRadius: 10,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 5,
   },
 
   userText: {
     fontSize: 11,
-    fontWeight: "600",
+    fontWeight: '600',
     color: colors.text,
   },
 
@@ -176,12 +226,12 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     padding: 23,
     minHeight: 145,
-    justifyContent: "center",
+    justifyContent: 'center',
   },
 
   bannerTitle: {
     fontSize: 23,
-    fontWeight: "bold",
+    fontWeight: 'bold',
     color: colors.text,
     marginBottom: 10,
   },
@@ -198,26 +248,27 @@ const styles = StyleSheet.create({
 
   sectionTitle: {
     fontSize: 17,
-    fontWeight: "bold",
+    fontWeight: 'bold',
     color: colors.text,
     marginBottom: 14,
   },
+
   sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 14,
   },
 
   seeAll: {
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: '600',
     color: colors.primary,
   },
 
   chipsWrap: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
   },
 
@@ -232,7 +283,7 @@ const styles = StyleSheet.create({
 
   chipText: {
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: '600',
     color: colors.text,
   },
 
@@ -241,8 +292,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 18,
     marginBottom: 14,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -252,8 +303,8 @@ const styles = StyleSheet.create({
     height: 49,
     borderRadius: 13,
     backgroundColor: colors.primaryLight,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   cardContent: {
@@ -264,7 +315,7 @@ const styles = StyleSheet.create({
 
   cardTitle: {
     fontSize: 15,
-    fontWeight: "bold",
+    fontWeight: 'bold',
     color: colors.primary,
     marginBottom: 6,
   },
@@ -278,7 +329,7 @@ const styles = StyleSheet.create({
   footer: {
     marginTop: 15,
     marginBottom: 25,
-    alignItems: "center",
+    alignItems: 'center',
   },
 
   footerText: {

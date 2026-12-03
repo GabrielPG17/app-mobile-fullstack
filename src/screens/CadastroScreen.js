@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  Alert,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -18,34 +19,60 @@ export default function CadastroScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [confirmarSenha, setConfirmarSenha] = useState('');
+  const [carregando, setCarregando] = useState(false);
 
   async function cadastrar() {
     if (!nome.trim() || !email.trim() || !senha || !confirmarSenha) {
-      alert('Preencha todos os campos.');
+      Alert.alert('Atenção', 'Preencha todos os campos.');
       return;
     }
 
     if (!email.includes('@')) {
-      alert('Digite um email válido.');
+      Alert.alert('Atenção', 'Digite um email válido.');
       return;
     }
 
     if (senha.length < 6) {
-      alert('A senha precisa ter pelo menos 6 caracteres.');
+      Alert.alert(
+        'Atenção',
+        'A senha precisa ter pelo menos 6 caracteres.'
+      );
       return;
     }
 
     if (senha !== confirmarSenha) {
-      alert('As senhas não são iguais.');
+      Alert.alert('Atenção', 'As senhas não são iguais.');
       return;
     }
 
     try {
-      await authService.cadastrar(nome.trim(), email.trim(), senha);
-      alert('Cadastro realizado com sucesso! Agora faça seu login.');
-      navigation.navigate('Login');
+      setCarregando(true);
+
+      // Envia todos os campos exigidos pelo Back-End.
+      await authService.cadastrar(
+        nome.trim(),
+        email.trim(),
+        senha,
+        confirmarSenha
+      );
+
+      Alert.alert(
+        'Cadastro realizado!',
+        'Sua conta foi criada com sucesso. Agora faça seu login.',
+        [
+          {
+            text: 'Fazer login',
+            onPress: () => navigation.navigate('Login'),
+          },
+        ]
+      );
     } catch (erro) {
-      alert(erro.message);
+      Alert.alert(
+        'Erro no cadastro',
+        erro.message || 'Não foi possível criar sua conta.'
+      );
+    } finally {
+      setCarregando(false);
     }
   }
 
@@ -63,13 +90,19 @@ export default function CadastroScreen({ navigation }) {
 
       <View style={styles.logoContainer}>
         <View style={styles.logo}>
-          <Ionicons name="restaurant-outline" size={32} color={colors.white} />
+          <Ionicons
+            name="restaurant-outline"
+            size={32}
+            color={colors.white}
+          />
         </View>
+
         <Text style={styles.logoText}>ReceitaJá</Text>
       </View>
 
       <View style={styles.form}>
         <Text style={styles.title}>Crie sua conta</Text>
+
         <Text style={styles.description}>
           Faça parte da nossa comunidade e organize suas receitas.
         </Text>
@@ -80,6 +113,7 @@ export default function CadastroScreen({ navigation }) {
           placeholder="Digite seu nome"
           value={nome}
           onChangeText={setNome}
+          autoCapitalize="words"
         />
 
         <Text style={styles.label}>Email</Text>
@@ -88,6 +122,7 @@ export default function CadastroScreen({ navigation }) {
           placeholder="Digite seu email"
           keyboardType="email-address"
           autoCapitalize="none"
+          autoCorrect={false}
           value={email}
           onChangeText={setEmail}
         />
@@ -110,13 +145,27 @@ export default function CadastroScreen({ navigation }) {
           onChangeText={setConfirmarSenha}
         />
 
-        <TouchableOpacity style={styles.button} onPress={cadastrar}>
-          <Text style={styles.buttonText}>Criar minha conta</Text>
+        <TouchableOpacity
+          style={[
+            styles.button,
+            carregando && styles.buttonDisabled,
+          ]}
+          onPress={cadastrar}
+          disabled={carregando}
+        >
+          <Text style={styles.buttonText}>
+            {carregando ? 'Criando conta...' : 'Criar minha conta'}
+          </Text>
         </TouchableOpacity>
 
         <View style={styles.loginContainer}>
-          <Text style={styles.loginText}>Já possui uma conta? </Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+          <Text style={styles.loginText}>
+            Já possui uma conta?{' '}
+          </Text>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Login')}
+          >
             <Text style={styles.loginLink}>Entrar</Text>
           </TouchableOpacity>
         </View>
@@ -199,6 +248,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 8,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
   buttonText: {
     color: colors.white,
