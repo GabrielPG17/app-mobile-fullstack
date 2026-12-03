@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import colors from '../styles/colors';
+import { useTema } from '../context/TemaContext';
 
 const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -29,6 +29,8 @@ function paraIso(data) {
 
 // Comparar strings AAAA-MM-DD funciona em ordem cronológica.
 export default function CalendarioCampo({ rotulo, valor, onChange, minimo, maximo, placeholder }) {
+  const { cores: colors } = useTema();
+  const styles = useMemo(() => criarEstilos(colors), [colors]);
   const [aberto, setAberto] = useState(false);
   const [mes, setMes] = useState(new Date());
 
@@ -129,7 +131,7 @@ export default function CalendarioCampo({ rotulo, valor, onChange, minimo, maxim
   );
 }
 
-const styles = StyleSheet.create({
+const criarEstilos = (colors) => StyleSheet.create({
   campo: {
     marginBottom: 10,
   },
@@ -156,7 +158,7 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     fontSize: 14,
-    color: '#A0A8A0',
+    color: colors.placeholder,
   },
   fundo: {
     flex: 1,
@@ -216,7 +218,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   numeroDesabilitado: {
-    color: '#C5CCC6',
+    color: colors.desabilitado,
   },
   fechar: {
     textAlign: 'center',
