@@ -175,6 +175,15 @@ export const receitaService = {
     return dados.results ?? [];
   },
 
+    listarTodas: () =>
+    pedir('/api/receitas/todas'),
+
+  criar: (dados) =>
+    pedir('/api/receitas', {
+      method: 'POST',
+      body: JSON.stringify(dados),
+    }),
+
   importar: (spoonacularId) =>
     pedir(`/api/receitas/importar/${spoonacularId}`, {
       method: 'POST',
@@ -190,6 +199,11 @@ export const receitaService = {
         receitaId,
       }),
     }),
+};
+
+export const categoriaService = {
+  listar: () =>
+    pedir('/api/categorias'),
 };
 
 // Planos alimentares.
