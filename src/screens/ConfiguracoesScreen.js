@@ -74,7 +74,7 @@ export default function ConfiguracoesScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.linhaTitulo}>Modo escuro</Text>
               <Text style={styles.linhaDescricao}>
-                Usa cores escuras nesta tela e no Perfil, mais confortáveis à noite.
+                Usa cores escuras em todo o aplicativo, mais confortáveis à noite.
               </Text>
             </View>
 
