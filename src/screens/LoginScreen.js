@@ -33,13 +33,24 @@ export default function LoginScreen({ navigation }) {
     try {
       const usuario = await authService.login(email.trim(), senha);
 
-      // Salva o usuário e o token JWT na sessão.
+      console.log('RESPOSTA DO LOGIN:', {
+        recebeuUsuario: !!usuario,
+        recebeuToken: !!usuario?.token,
+        recebeuId: !!usuario?.id,
+      });
+
       salvarUsuario(usuario);
 
-      // Só entra no aplicativo depois de salvar o token.
+      console.log('LOGIN REALIZADO COM SUCESSO.');
+
       navigation.replace('Principal');
     } catch (erro) {
-      alert(erro.message);
+      console.log('ERRO NO LOGIN:', erro);
+      console.log('STATUS DO ERRO:', erro.status);
+      console.log('MENSAGEM DO ERRO:', erro.message);
+      console.log('DETALHES DO ERRO:', erro.campos);
+
+      alert(erro.message || 'Não foi possível realizar o login.');
     } finally {
       setCarregando(false);
     }

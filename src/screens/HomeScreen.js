@@ -12,19 +12,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTema } from '../context/TemaContext';
 import { lerUsuario } from '../services/api';
 
-// Categorias exibidas na tela inicial.
-const categorias = [
-  { id: 'entradas', nome: 'Entradas', emoji: '🥟' },
-  { id: 'saladas', nome: 'Saladas', emoji: '🥗' },
-  { id: 'sopas', nome: 'Sopas e caldos', emoji: '🍲' },
-  { id: 'massas', nome: 'Massas', emoji: '🍝' },
-  { id: 'carnes', nome: 'Carnes', emoji: '🥩' },
-  { id: 'peixes', nome: 'Peixes e frutos do mar', emoji: '🐟' },
-  { id: 'lanches', nome: 'Lanches e salgados', emoji: '🥪' },
-  { id: 'sobremesas', nome: 'Sobremesas', emoji: '🍮' },
-  { id: 'bebidas', nome: 'Bebidas', emoji: '🍹' },
-];
-
 // Opções principais do aplicativo.
 const opcoes = [
   {
@@ -57,7 +44,6 @@ export default function HomeScreen({ navigation }) {
       style={styles.container}
       showsVerticalScrollIndicator={false}
     >
-
       {/* Cabeçalho */}
       <View style={styles.header}>
         <View>
@@ -92,38 +78,6 @@ export default function HomeScreen({ navigation }) {
         <Text style={styles.bannerDescription}>
           Descubra receitas, organize ingredientes e planeje suas refeições.
         </Text>
-      </View>
-
-      {/* Categorias */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Categorias</Text>
-
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Categorias')}
-          >
-            <Text style={styles.seeAll}>Ver todas</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.chipsWrap}>
-          {categorias.map((cat) => (
-            <TouchableOpacity
-              key={cat.id}
-              style={styles.chip}
-              onPress={() =>
-                navigation.navigate('Receitas', {
-                  categoria: cat.nome,
-                  categoriaId: cat.id,
-                })
-              }
-            >
-              <Text style={styles.chipText}>
-                {cat.emoji} {cat.nome}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
       </View>
 
       {/* Ferramentas */}
@@ -248,40 +202,6 @@ const criarEstilos = (colors) => StyleSheet.create({
     fontWeight: 'bold',
     color: colors.text,
     marginBottom: 14,
-  },
-
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-
-  seeAll: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.primary,
-  },
-
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-
-  chip: {
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text,
   },
 
   card: {
