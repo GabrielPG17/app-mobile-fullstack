@@ -15,17 +15,28 @@ export const API_URL =
 // Usuário logado nesta sessão.
 let usuarioAtual = null;
 
-// Salva os dados do usuário logado.
+// Salva os dados do usuário e garante que o token fique disponível.
 export function salvarUsuario(usuario) {
-  usuarioAtual = usuario;
+  const dados = usuario?.usuario ?? usuario?.data ?? usuario;
+
+  if (!dados || !dados.token) {
+    usuarioAtual = null;
+    throw new Error(
+      'O login não retornou um token válido. Verifique a resposta do Back-End.'
+    );
+  }
+
+  usuarioAtual = {
+    ...dados,
+    token: dados.token,
+    tipo: 'Bearer',
+  };
 }
 
-// Retorna os dados do usuário logado.
 export function lerUsuario() {
   return usuarioAtual;
 }
 
-// Limpa os dados do usuário ao sair da conta.
 export function limparUsuario() {
   usuarioAtual = null;
 }
@@ -40,29 +51,45 @@ export class ErroApi extends Error {
   }
 }
 
-// Mensagens padrão para erros HTTP.
 const MENSAGENS = {
   400: 'Confira os dados informados.',
-  401: 'E-mail ou senha inválidos.',
+  401: 'Sua sessão expirou ou você não está autenticado.',
   403: 'Você não tem autorização para realizar esta ação.',
   404: 'Não encontrado.',
   409: 'Este e-mail já está cadastrado.',
   500: 'Erro interno no servidor.',
 };
 
-// Função principal para realizar requisições ao Back-End.
+// Função principal para realizar requisições.
 async function pedir(caminho, opcoes = {}, detalhado = false) {
   const usuario = usuarioAtual;
+
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(opcoes.headers ?? {}),
+  };
+
+  // Envia o ID do usuário, quando disponível.
+  if (usuario?.id != null) {
+    headers['X-Usuario-Id'] = String(usuario.id);
+  }
+
+  // Envia o JWT no formato esperado pelo Spring Security.
+  if (usuario?.token) {
+    headers.Authorization = `Bearer ${usuario.token}`;
+  }
+
+  console.log('Requisição para:', caminho);
+  console.log('Usuário autenticado:', !!usuario);
+  console.log('Token disponível:', !!usuario?.token);
+  console.log('Authorization enviado:', !!headers.Authorization);
+
   let resposta;
 
   try {
     resposta = await fetch(`${API_URL}${caminho}`, {
       ...opcoes,
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Usuario-Id': String(usuario?.id ?? ''),
-        ...(opcoes.headers ?? {}),
-      },
+      headers,
     });
   } catch (erro) {
     throw new ErroApi(
@@ -112,35 +139,33 @@ async function pedir(caminho, opcoes = {}, detalhado = false) {
   }
 }
 
-// Serviços de autenticação.
+// Autenticação.
 export const authService = {
-  login: (email, senha) =>
-    pedir('/api/auth/login', {
+  login: async (email, senha) => {
+    const resposta = await pedir('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({
         email,
         senha,
       }),
-    }),
+    });
 
-  // Agora envia também a confirmação da senha.
+    return resposta?.usuario ?? resposta?.data ?? resposta;
+  },
+
   cadastrar: (nome, email, senha, confirmarSenha) =>
-    pedir(
-      '/api/auth/cadastro',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          nome,
-          email,
-          senha,
-          confirmarSenha,
-        }),
-      },
-      true
-    ),
+    pedir('/api/auth/cadastro', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome,
+        email,
+        senha,
+        confirmarSenha,
+      }),
+    }),
 };
 
-// Serviços de receitas.
+// Receitas.
 export const receitaService = {
   buscar: async (nome) => {
     const dados = await pedir(
@@ -167,7 +192,7 @@ export const receitaService = {
     }),
 };
 
-// Serviços de planos alimentares.
+// Planos alimentares.
 export const planoService = {
   listar: () =>
     pedir('/api/planos'),
@@ -198,35 +223,27 @@ export const planoService = {
     }),
 };
 
-// Serviços do perfil.
+// Perfil.
 export const perfilService = {
   buscar: () =>
-    pedir('/api/perfil/me', {}, true),
+    pedir('/api/perfil/me'),
 
   atualizar: (dados) =>
-    pedir(
-      '/api/perfil/me',
-      {
-        method: 'PUT',
-        body: JSON.stringify(dados),
-      },
-      true
-    ),
+    pedir('/api/perfil/me', {
+      method: 'PUT',
+      body: JSON.stringify(dados),
+    }),
 };
 
-// Serviços relacionados à conta.
+// Conta.
 export const contaService = {
   alterarSenha: (senhaAtual, novaSenha, confirmarSenha) =>
-    pedir(
-      '/api/conta/alterar-senha',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          senhaAtual,
-          novaSenha,
-          confirmarSenha,
-        }),
-      },
-      true
-    ),
+    pedir('/api/conta/alterar-senha', {
+      method: 'POST',
+      body: JSON.stringify({
+        senhaAtual,
+        novaSenha,
+        confirmarSenha,
+      }),
+    }),
 };

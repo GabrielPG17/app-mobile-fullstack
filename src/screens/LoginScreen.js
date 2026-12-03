@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -26,9 +27,14 @@ export default function LoginScreen({ navigation }) {
     }
 
     setCarregando(true);
+
     try {
       const usuario = await authService.login(email.trim(), senha);
+
+      // Salva o usuário e o token JWT na sessão.
       salvarUsuario(usuario);
+
+      // Só entra no aplicativo depois de salvar o token.
       navigation.replace('Principal');
     } catch (erro) {
       alert(erro.message);
@@ -44,7 +50,11 @@ export default function LoginScreen({ navigation }) {
     >
       <View style={styles.logoContainer}>
         <View style={styles.logo}>
-          <Ionicons name="restaurant-outline" size={34} color={colors.white} />
+          <Ionicons
+            name="restaurant-outline"
+            size={34}
+            color={colors.white}
+          />
         </View>
 
         <Text style={styles.logoText}>ReceitaJá</Text>
@@ -59,8 +69,14 @@ export default function LoginScreen({ navigation }) {
         </Text>
 
         <Text style={styles.label}>Email</Text>
+
         <View style={styles.inputContainer}>
-          <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
+          <Ionicons
+            name="mail-outline"
+            size={20}
+            color={colors.textSecondary}
+          />
+
           <TextInput
             style={styles.input}
             placeholder="Digite seu email"
@@ -73,8 +89,14 @@ export default function LoginScreen({ navigation }) {
         </View>
 
         <Text style={styles.label}>Senha</Text>
+
         <View style={styles.inputContainer}>
-          <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
+          <Ionicons
+            name="lock-closed-outline"
+            size={20}
+            color={colors.textSecondary}
+          />
+
           <TextInput
             style={styles.input}
             placeholder="Digite sua senha"
@@ -99,15 +121,33 @@ export default function LoginScreen({ navigation }) {
           <Text style={styles.forgotText}>Esqueceu sua senha?</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.button} onPress={entrar} disabled={carregando}>
-          <Text style={styles.buttonText}>{carregando ? 'Entrando...' : 'Entrar'}</Text>
-          <Ionicons name="arrow-forward" size={20} color={colors.white} />
+        <TouchableOpacity
+          style={styles.button}
+          onPress={entrar}
+          disabled={carregando}
+        >
+          {carregando ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <>
+              <Text style={styles.buttonText}>Entrar</Text>
+              <Ionicons
+                name="arrow-forward"
+                size={20}
+                color={colors.white}
+              />
+            </>
+          )}
         </TouchableOpacity>
 
         <View style={styles.registerContainer}>
-          <Text style={styles.registerText}>Ainda não tem uma conta? </Text>
+          <Text style={styles.registerText}>
+            Ainda não tem uma conta?{' '}
+          </Text>
 
-          <TouchableOpacity onPress={() => navigation.navigate('Cadastro')}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Cadastro')}
+          >
             <Text style={styles.registerLink}>Cadastre-se</Text>
           </TouchableOpacity>
         </View>
