@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   StyleSheet,
 } from 'react-native';
 
-import colors from '../styles/colors';
+import { useTema } from '../context/TemaContext';
 
 const categorias = [
   { id: 'entradas', nome: 'Entradas', emoji: '🥟' },
@@ -23,6 +23,8 @@ const categorias = [
 ];
 
 export default function CategoriasScreen({ navigation }) {
+  const { cores: colors } = useTema();
+  const styles = useMemo(() => criarEstilos(colors), [colors]);
   function abrirCategoria(categoria) {
     navigation.navigate('Receitas', {
       categoria: categoria.nome,
@@ -53,7 +55,7 @@ export default function CategoriasScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const criarEstilos = (colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,

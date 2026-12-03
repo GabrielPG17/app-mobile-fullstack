@@ -1,16 +1,15 @@
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  StatusBar,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
-import colors from '../styles/colors';
+import { useTema } from '../context/TemaContext';
 import { lerUsuario } from '../services/api';
 
 // Categorias exibidas na tela inicial.
@@ -49,6 +48,8 @@ const opcoes = [
 ];
 
 export default function HomeScreen({ navigation }) {
+  const { cores: colors } = useTema();
+  const styles = useMemo(() => criarEstilos(colors), [colors]);
   const usuario = lerUsuario();
 
   return (
@@ -56,10 +57,6 @@ export default function HomeScreen({ navigation }) {
       style={styles.container}
       showsVerticalScrollIndicator={false}
     >
-      <StatusBar
-        backgroundColor={colors.background}
-        barStyle="dark-content"
-      />
 
       {/* Cabeçalho */}
       <View style={styles.header}>
@@ -178,7 +175,7 @@ export default function HomeScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const criarEstilos = (colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,

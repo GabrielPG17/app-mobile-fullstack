@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -11,10 +11,12 @@ import {
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
-import colors from '../styles/colors';
+import { useTema } from '../context/TemaContext';
 import { authService } from '../services/api';
 
 export default function CadastroScreen({ navigation }) {
+  const { cores: colors } = useTema();
+  const styles = useMemo(() => criarEstilos(colors), [colors]);
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -174,7 +176,7 @@ export default function CadastroScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const criarEstilos = (colors) => StyleSheet.create({
   container: {
     flexGrow: 1,
     backgroundColor: colors.background,

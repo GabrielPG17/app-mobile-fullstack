@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 
-import colors from '../styles/colors';
+import { useTema } from '../context/TemaContext';
 import { lerUsuario, planoService, receitaService } from '../services/api';
 import CalendarioCampo from '../components/CalendarioCampo';
 
@@ -75,6 +75,8 @@ function agruparSemanas(dias) {
 }
 
 export default function PlanosScreen() {
+  const { cores: colors } = useTema();
+  const styles = useMemo(() => criarEstilos(colors), [colors]);
   const usuario = lerUsuario();
 
   const [planos, setPlanos] = useState([]);
@@ -289,7 +291,7 @@ export default function PlanosScreen() {
         <TextInput
           style={styles.input}
           placeholder="Nome (ex.: Semana leve)"
-          placeholderTextColor="#A0A8A0"
+          placeholderTextColor={colors.placeholder}
           value={novoPlano.nome}
           onChangeText={(nome) => setNovoPlano({ ...novoPlano, nome })}
         />
@@ -411,7 +413,7 @@ export default function PlanosScreen() {
             <TextInput
               style={[styles.input, styles.buscaInput]}
               placeholder="Pesquisar receita (em inglês)"
-              placeholderTextColor="#A0A8A0"
+              placeholderTextColor={colors.placeholder}
               value={textoBusca}
               onChangeText={setTextoBusca}
               onSubmitEditing={buscarReceitas}
@@ -456,7 +458,7 @@ export default function PlanosScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const criarEstilos = (colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,

@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -11,10 +11,12 @@ import {
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
-import colors from '../styles/colors';
+import { useTema } from '../context/TemaContext';
 import { authService, salvarUsuario } from '../services/api';
 
 export default function LoginScreen({ navigation }) {
+  const { cores: colors } = useTema();
+  const styles = useMemo(() => criarEstilos(colors), [colors]);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -80,7 +82,7 @@ export default function LoginScreen({ navigation }) {
           <TextInput
             style={styles.input}
             placeholder="Digite seu email"
-            placeholderTextColor="#A0A8A0"
+            placeholderTextColor={colors.placeholder}
             keyboardType="email-address"
             autoCapitalize="none"
             value={email}
@@ -100,7 +102,7 @@ export default function LoginScreen({ navigation }) {
           <TextInput
             style={styles.input}
             placeholder="Digite sua senha"
-            placeholderTextColor="#A0A8A0"
+            placeholderTextColor={colors.placeholder}
             secureTextEntry={!mostrarSenha}
             value={senha}
             onChangeText={setSenha}
@@ -160,7 +162,7 @@ export default function LoginScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const criarEstilos = (colors) => StyleSheet.create({
   container: {
     flexGrow: 1,
     backgroundColor: colors.background,
