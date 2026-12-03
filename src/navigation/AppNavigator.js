@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import LoginScreen from '../screens/LoginScreen';
 import CadastroScreen from '../screens/CadastroScreen';
 import HomeScreen from '../screens/HomeScreen';
+import ReceitasScreen from '../screens/ReceitasScreen';
 import CategoriasScreen from '../screens/CategoriasScreen';
 import PlanosScreen from '../screens/PlanosScreen';
 import PerfilScreen from '../screens/PerfilScreen';
@@ -62,7 +63,7 @@ function MainTabs() {
       })}
     >
       <Tab.Screen name="Inicio" component={HomeScreen} />
-      <Tab.Screen name="Receitas" component={HomeScreen} />
+      <Tab.Screen name="Receitas" component={ReceitasScreen} />
       <Tab.Screen name="Categorias" component={CategoriasScreen} />
       <Tab.Screen name="Planos" component={PlanosScreen} />
       <Tab.Screen name="Perfil" component={PerfilScreen} />
