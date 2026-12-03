@@ -11,6 +11,7 @@ export const temaClaro = {
   sucessoBg: '#DCEDE1',
   sucessoTexto: '#245438',
   titulo: '#245438',
+  desabilitado: '#C5CCC6',
 };
 
 export const temaEscuro = {
@@ -34,4 +35,5 @@ export const temaEscuro = {
   sucessoBg: '#1F3A2B',
   sucessoTexto: '#B9E3C5',
   titulo: '#8FD1A6',
+  desabilitado: '#4A5A50',
 };
