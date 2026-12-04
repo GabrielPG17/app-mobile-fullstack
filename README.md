@@ -1,6 +1,5 @@
 # NutriPlan
-
-Aplicativo mobile desenvolvido para facilitar a busca, organização e gerenciamento de receitas culinárias, permitindo que os usuários encontrem receitas, criem planos alimentares, favoritem pratos e avaliem receitas.
+- Aplicativo mobile desenvolvido para facilitar a busca, organização e gerenciamento de receitas culinárias, permitindo que os usuários encontrem receitas, criem planos alimentares, favoritem pratos e avaliem receitas.
 ---
 ## Integrantes da equipe
 
