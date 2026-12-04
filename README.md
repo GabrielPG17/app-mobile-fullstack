@@ -259,13 +259,14 @@ O projeto utiliza PostgreSQL.
 
 ### Configure as seguintes variáveis de ambiente:
 
+```bash
 DB_URL=jdbc:postgresql://localhost:5433/buxim_chei
 DB_USERNAME=postgres
 DB_PASSWORD=sua_senha
 
 SPOONACULAR_API_KEY=sua_chave_api
 JWT_SECRET=sua_chave_secreta
-
+```
 ### Executar o Back-end
 
 1. Abra o projeto na IDE IntelliJ IDEA.
