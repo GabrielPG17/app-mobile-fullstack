@@ -44,32 +44,172 @@ function comoLista(resposta, chaves = []) {
   }
 
   if (Array.isArray(resposta?.data)) return resposta.data;
+
+  if (Array.isArray(resposta?.data?.categorias)) {
+    return resposta.data.categorias;
+  }
+
+  if (Array.isArray(resposta?.data?.receitas)) {
+    return resposta.data.receitas;
+  }
+
   return [];
 }
 
-function normalizarReceita(item) {
-  const ingredientes = Array.isArray(item?.ingredientes)
-    ? item.ingredientes.map((ingrediente) => ({
-        quantidade: String(ingrediente?.quantidade ?? ''),
-        nome: String(ingrediente?.nome ?? ''),
-      }))
-    : [];
+function normalizarTexto(valor) {
+  return String(valor ?? '')
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('pt-BR');
+}
 
-  const preparo = Array.isArray(item?.preparo)
-    ? item.preparo.map((etapa) => String(etapa))
+function normalizarCategorias(resposta) {
+  const lista = comoLista(resposta, ['categorias', 'results']);
+
+  if (lista.length === 0) {
+    return CATEGORIAS_PADRAO.map((nome) => ({
+      id: nome,
+      nome,
+    }));
+  }
+
+  const categoriasValidas = lista
+    .map((categoria, index) => {
+      if (typeof categoria === 'string') {
+        return {
+          id: categoria,
+          nome: categoria,
+        };
+      }
+
+      const nome = categoria?.nome ?? categoria?.name ?? categoria?.descricao;
+
+      if (!nome) return null;
+
+      return {
+        id: categoria?.id ?? categoria?.categoriaId ?? `${nome}-${index}`,
+        nome: String(nome).trim(),
+      };
+    })
+    .filter(Boolean);
+
+  return categoriasValidas.length > 0
+    ? categoriasValidas
+    : CATEGORIAS_PADRAO.map((nome) => ({
+        id: nome,
+        nome,
+      }));
+}
+
+function normalizarReceita(item, categoriasDisponiveis = []) {
+  const categoriaOriginal =
+    item?.categoria ?? item?.category ?? item?.nomeCategoria ?? '';
+
+  let categoriaNome = '';
+  let categoriaId =
+    item?.categoriaId ??
+    item?.categoria_id ??
+    item?.categoryId ??
+    item?.category_id ??
+    null;
+
+  if (categoriaOriginal && typeof categoriaOriginal === 'object') {
+    categoriaNome =
+      categoriaOriginal.nome ??
+      categoriaOriginal.name ??
+      categoriaOriginal.descricao ??
+      '';
+
+    categoriaId =
+      categoriaId ??
+      categoriaOriginal.id ??
+      categoriaOriginal.categoriaId ??
+      null;
+  } else {
+    categoriaNome = String(categoriaOriginal ?? '');
+  }
+
+  let categoriaEncontrada = null;
+
+  if (categoriaId != null) {
+    categoriaEncontrada = categoriasDisponiveis.find(
+      (categoria) => String(categoria.id) === String(categoriaId)
+    );
+  }
+
+  if (!categoriaEncontrada && categoriaNome) {
+    categoriaEncontrada = categoriasDisponiveis.find(
+      (categoria) =>
+        normalizarTexto(categoria.nome) === normalizarTexto(categoriaNome) ||
+        String(categoria.id) === categoriaNome
+    );
+  }
+
+  if (categoriaEncontrada) {
+    categoriaNome = categoriaEncontrada.nome;
+    categoriaId = categoriaEncontrada.id;
+  }
+
+  const ingredientesOriginais = Array.isArray(item?.ingredientes)
+    ? item.ingredientes
+    : Array.isArray(item?.extendedIngredients)
+      ? item.extendedIngredients
+      : [];
+
+  const ingredientes = ingredientesOriginais.map((ingrediente) => ({
+    quantidade: String(
+      ingrediente?.quantidade ??
+      [ingrediente?.amount, ingrediente?.unit].filter(Boolean).join(' ') ??
+      ingrediente?.original ??
+      ''
+    ),
+    nome: String(
+      ingrediente?.nome ?? ingrediente?.name ?? ingrediente?.originalName ?? ''
+    ),
+  }));
+
+  let preparo = Array.isArray(item?.preparo)
+    ? item.preparo.map((etapa) =>
+        typeof etapa === 'object'
+          ? String(etapa?.descricao ?? etapa?.texto ?? etapa?.step ?? '')
+          : String(etapa)
+      )
     : typeof item?.preparo === 'string'
       ? item.preparo.split(/\r?\n/).map((etapa) => etapa.trim()).filter(Boolean)
       : [];
 
-  const tempoPreparo = item?.tempoPreparo ?? item?.tempo_preparo ?? null;
+  if (preparo.length === 0 && typeof item?.instructions === 'string') {
+    preparo = item.instructions
+      .replace(/<[^>]*>/g, '')
+      .split(/\r?\n|(?<=[.!?])\s+(?=[A-ZÀ-Ú0-9])/)
+      .map((etapa) => etapa.trim())
+      .filter(Boolean);
+  }
+
+  if (preparo.length === 0 && Array.isArray(item?.analyzedInstructions)) {
+    preparo = item.analyzedInstructions.flatMap((grupo) =>
+      Array.isArray(grupo?.steps)
+        ? grupo.steps.map((etapa) => String(etapa?.step ?? '')).filter(Boolean)
+        : []
+    );
+  }
+
+  const tempoPreparo =
+    item?.tempoPreparo ?? item?.tempo_preparo ?? item?.readyInMinutes ?? null;
+  const categoriaApi = Array.isArray(item?.dishTypes) ? item.dishTypes[0] : '';
+  const descricaoOriginal = item?.descricao ?? item?.description ?? item?.summary ?? '';
 
   return {
     id: item?.id ?? `${Date.now()}-${Math.random()}`,
-    nome: String(item?.nome ?? item?.name ?? 'Receita sem nome'),
-    categoria: String(item?.categoria ?? item?.category ?? 'Sem categoria'),
-    descricao: String(item?.descricao ?? item?.description ?? ''),
+    spoonacularId: item?.spoonacularId ?? item?.id ?? null,
+    origem: item?.origem ?? 'usuario',
+    nome: String(item?.nome ?? item?.name ?? item?.title ?? 'Receita sem nome'),
+    categoria: categoriaNome || categoriaApi || 'Sem categoria',
+    categoriaId,
+    descricao: String(descricaoOriginal).replace(/<[^>]*>/g, '').trim(),
     tempo: tempoPreparo != null ? `${tempoPreparo} min` : 'Não informado',
-    porcoes: item?.porcoes ?? 1,
+    porcoes: item?.porcoes ?? item?.servings ?? 1,
     dificuldade: item?.dificuldade ?? 'Personalizada',
     imagem: item?.imagem ?? item?.image ?? '',
     ingredientes,
@@ -77,40 +217,15 @@ function normalizarReceita(item) {
   };
 }
 
-function normalizarCategorias(resposta) {
-  const lista = comoLista(resposta, ['categorias', 'results']);
-  if (lista.length === 0) {
-    return CATEGORIAS_PADRAO.map((nome) => ({ id: nome, nome }));
-  }
-
-  const permitidas = new Set(CATEGORIAS_PADRAO.map((nome) => nome.toLocaleLowerCase('pt-BR')));
-
-  const categoriasValidas = lista
-    .map((categoria, index) => {
-      if (typeof categoria === 'string') {
-        return { id: categoria, nome: categoria };
-      }
-
-      const nome = categoria?.nome ?? categoria?.name;
-      if (!nome || !permitidas.has(String(nome).trim().toLocaleLowerCase('pt-BR'))) return null;
-
-      return {
-        id: categoria?.id ?? `${nome}-${index}`,
-        nome: String(nome),
-      };
-    })
-    .filter(Boolean);
-
-  return categoriasValidas.length > 0
-    ? categoriasValidas
-    : CATEGORIAS_PADRAO.map((nome) => ({ id: nome, nome }));
-}
-
 export default function ReceitasScreen({ route }) {
   const { cores } = useTema();
   const styles = useMemo(() => criarEstilos(cores), [cores]);
 
   const [receitas, setReceitas] = useState([]);
+  const [receitasApi, setReceitasApi] = useState([]);
+  const [buscandoApi, setBuscandoApi] = useState(false);
+  const [erroBuscaApi, setErroBuscaApi] = useState('');
+  const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
   const [categorias, setCategorias] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [atualizando, setAtualizando] = useState(false);
@@ -118,6 +233,8 @@ export default function ReceitasScreen({ route }) {
 
   const [busca, setBusca] = useState('');
   const [categoriaAtiva, setCategoriaAtiva] = useState('Todas');
+  const [categoriaAtivaId, setCategoriaAtivaId] = useState(null);
+
   const [tela, setTela] = useState('lista');
   const [receitaSelecionada, setReceitaSelecionada] = useState(null);
 
@@ -134,8 +251,11 @@ export default function ReceitasScreen({ route }) {
   const [salvando, setSalvando] = useState(false);
 
   const carregarDados = useCallback(async (modoAtualizacao = false) => {
-    if (modoAtualizacao) setAtualizando(true);
-    else setCarregando(true);
+    if (modoAtualizacao) {
+      setAtualizando(true);
+    } else {
+      setCarregando(true);
+    }
 
     try {
       const [dadosReceitas, dadosCategorias] = await Promise.all([
@@ -143,13 +263,24 @@ export default function ReceitasScreen({ route }) {
         categoriaService.listar().catch(() => []),
       ]);
 
-      const listaReceitas = comoLista(dadosReceitas, ['receitas', 'results']);
-      setReceitas(listaReceitas.map(normalizarReceita));
-      setCategorias(normalizarCategorias(dadosCategorias));
+      const listaCategorias = normalizarCategorias(dadosCategorias);
+
+      const listaReceitas = comoLista(dadosReceitas, [
+        'receitas',
+        'results',
+      ]);
+
+      const receitasNormalizadas = listaReceitas.map((item) =>
+        normalizarReceita(item, listaCategorias)
+      );
+
+      setCategorias(listaCategorias);
+      setReceitas(receitasNormalizadas);
       setErroCarregamento('');
     } catch (erro) {
       setErroCarregamento(
-        erro?.message || 'Não foi possível carregar as receitas. Tente novamente.'
+        erro?.message ||
+          'Não foi possível carregar as receitas. Tente novamente.'
       );
     } finally {
       setCarregando(false);
@@ -161,36 +292,185 @@ export default function ReceitasScreen({ route }) {
     carregarDados();
   }, [carregarDados]);
 
+  // Pesquisa na Spoonacular pelo nome digitado ou pela categoria selecionada.
+  // Quando a tela abre em "Todas", não faz pesquisa automática na API externa.
   useEffect(() => {
-    const categoriaDaNavegacao = route?.params?.categoria;
-    if (categoriaDaNavegacao) {
-      setCategoriaAtiva(categoriaDaNavegacao);
+    const termoDigitado = busca.trim();
+    const temCategoriaSelecionada = categoriaAtiva !== 'Todas';
+
+    if (termoDigitado.length < 2 && !temCategoriaSelecionada) {
+      setReceitasApi([]);
+      setErroBuscaApi('');
+      setBuscandoApi(false);
+      return undefined;
     }
-  }, [route?.params?.categoria]);
+
+    const termoPesquisa = temCategoriaSelecionada
+      ? [categoriaAtiva, termoDigitado].filter(Boolean).join(' ')
+      : termoDigitado;
+
+    let cancelada = false;
+    setBuscandoApi(true);
+    setErroBuscaApi('');
+
+    const temporizador = setTimeout(async () => {
+      try {
+        const resultados = await receitaService.buscar(termoPesquisa);
+        if (cancelada) return;
+
+        const lista = comoLista(resultados, ['results', 'receitas']);
+        const normalizadas = lista.map((item) => ({
+          ...normalizarReceita(item, categorias),
+          id: `spoonacular-${item?.id}`,
+          spoonacularId: item?.id,
+          origem: 'spoonacular',
+        }));
+
+        setReceitasApi(normalizadas);
+      } catch (erro) {
+        if (!cancelada) {
+          setReceitasApi([]);
+          setErroBuscaApi(
+            erro?.message || 'Não foi possível pesquisar receitas na API externa.'
+          );
+        }
+      } finally {
+        if (!cancelada) setBuscandoApi(false);
+      }
+    }, 550);
+
+    return () => {
+      cancelada = true;
+      clearTimeout(temporizador);
+    };
+  }, [busca, categoriaAtiva, categorias]);
+
+  useEffect(() => {
+    const categoriaId = route?.params?.categoriaId;
+    const categoriaNome = route?.params?.categoria;
+
+    if (categoriaId != null) {
+      const encontrada = categorias.find(
+        (categoria) => String(categoria.id) === String(categoriaId)
+      );
+
+      setCategoriaAtivaId(String(categoriaId));
+      setCategoriaAtiva(encontrada?.nome ?? categoriaNome ?? 'Todas');
+      setBusca('');
+      return;
+    }
+
+    if (categoriaNome) {
+      const encontrada = categorias.find(
+        (categoria) =>
+          normalizarTexto(categoria.nome) === normalizarTexto(categoriaNome)
+      );
+
+      setCategoriaAtiva(encontrada?.nome ?? categoriaNome);
+      setCategoriaAtivaId(
+        encontrada ? String(encontrada.id) : null
+      );
+      setBusca('');
+    }
+  }, [
+    route?.params?.categoria,
+    route?.params?.categoriaId,
+    categorias,
+  ]);
 
   const categoriasFiltro = useMemo(() => {
-    const nomes = [...new Set(receitas.map((receita) => receita.categoria).filter(Boolean))];
-    return ['Todas', ...nomes];
-  }, [receitas]);
+    const resultado = [
+      {
+        id: null,
+        nome: 'Todas',
+      },
+    ];
+
+    const categoriasExibidas = [...categorias];
+
+    receitas.forEach((receita) => {
+      if (!receita.categoria || receita.categoria === 'Sem categoria') {
+        return;
+      }
+
+      const jaExiste = categoriasExibidas.some(
+        (categoria) =>
+          normalizarTexto(categoria.nome) ===
+          normalizarTexto(receita.categoria)
+      );
+
+      if (!jaExiste) {
+        categoriasExibidas.push({
+          id: receita.categoriaId ?? receita.categoria,
+          nome: receita.categoria,
+        });
+      }
+    });
+
+    categoriasExibidas.forEach((categoria) => {
+      const jaExiste = resultado.some(
+        (item) =>
+          normalizarTexto(item.nome) === normalizarTexto(categoria.nome)
+      );
+
+      if (!jaExiste) {
+        resultado.push(categoria);
+      }
+    });
+
+    return resultado;
+  }, [categorias, receitas]);
 
   const receitasFiltradas = useMemo(() => {
-    const termo = busca.trim().toLocaleLowerCase('pt-BR');
+    const termo = normalizarTexto(busca);
 
     return receitas.filter((receita) => {
-      const correspondeCategoria =
-        categoriaAtiva === 'Todas' || receita.categoria === categoriaAtiva;
+      let correspondeCategoria = categoriaAtiva === 'Todas';
+
+      if (!correspondeCategoria && categoriaAtivaId != null) {
+        correspondeCategoria =
+          receita.categoriaId != null &&
+          String(receita.categoriaId) === String(categoriaAtivaId);
+      }
+
+      if (!correspondeCategoria && categoriaAtiva !== 'Todas') {
+        correspondeCategoria =
+          normalizarTexto(receita.categoria) ===
+          normalizarTexto(categoriaAtiva);
+      }
 
       const correspondeBusca =
         !termo ||
-        receita.nome.toLocaleLowerCase('pt-BR').includes(termo) ||
-        receita.categoria.toLocaleLowerCase('pt-BR').includes(termo) ||
+        normalizarTexto(receita.nome).includes(termo) ||
+        normalizarTexto(receita.categoria).includes(termo) ||
         receita.ingredientes.some((ingrediente) =>
-          ingrediente.nome.toLocaleLowerCase('pt-BR').includes(termo)
+          normalizarTexto(ingrediente.nome).includes(termo)
         );
 
       return correspondeCategoria && correspondeBusca;
     });
-  }, [busca, categoriaAtiva, receitas]);
+  }, [busca, categoriaAtiva, categoriaAtivaId, receitas]);
+
+  const receitasExibidas = useMemo(() => {
+    if (receitasApi.length === 0) return receitasFiltradas;
+
+    const nomesLocais = new Set(
+      receitasFiltradas.map((receita) => normalizarTexto(receita.nome))
+    );
+
+    const externas = receitasApi.filter(
+      (receita) => !nomesLocais.has(normalizarTexto(receita.nome))
+    );
+
+    return [...receitasFiltradas, ...externas];
+  }, [receitasFiltradas, receitasApi]);
+
+  function selecionarCategoria(categoria) {
+    setCategoriaAtiva(categoria.nome);
+    setCategoriaAtivaId(
+      categoria.id != null ? String(categoria.id) : null
+    );
+  }
 
   function limparFormulario() {
     setNomeNovo('');
@@ -215,7 +495,8 @@ export default function ReceitasScreen({ route }) {
 
   async function selecionarImagem() {
     try {
-      const permissao = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const permissao =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permissao.granted) {
         Alert.alert(
@@ -236,17 +517,25 @@ export default function ReceitasScreen({ route }) {
       if (resultado.canceled || !resultado.assets?.length) return;
 
       const arquivo = resultado.assets[0];
+
       if (arquivo.fileSize && arquivo.fileSize > 12 * 1024 * 1024) {
-        Alert.alert('Imagem muito grande', 'Escolha uma imagem com até 12 MB.');
+        Alert.alert(
+          'Imagem muito grande',
+          'Escolha uma imagem com até 12 MB.'
+        );
         return;
       }
 
       if (!arquivo.base64) {
-        Alert.alert('Erro', 'Não foi possível processar a imagem escolhida.');
+        Alert.alert(
+          'Erro',
+          'Não foi possível processar a imagem escolhida.'
+        );
         return;
       }
 
       const tipo = arquivo.mimeType || 'image/jpeg';
+
       setImagemNova({
         uri: arquivo.uri,
         base64: `data:${tipo};base64,${arquivo.base64}`,
@@ -262,18 +551,25 @@ export default function ReceitasScreen({ route }) {
   function alterarIngrediente(index, campo, valor) {
     setIngredientesNovos((atuais) =>
       atuais.map((ingrediente, i) =>
-        i === index ? { ...ingrediente, [campo]: valor } : ingrediente
+        i === index
+          ? { ...ingrediente, [campo]: valor }
+          : ingrediente
       )
     );
   }
 
   function adicionarIngrediente() {
-    setIngredientesNovos((atuais) => [...atuais, { ...INGREDIENTE_VAZIO }]);
+    setIngredientesNovos((atuais) => [
+      ...atuais,
+      { ...INGREDIENTE_VAZIO },
+    ]);
   }
 
   function removerIngrediente(index) {
     setIngredientesNovos((atuais) =>
-      atuais.length > 1 ? atuais.filter((_, i) => i !== index) : atuais
+      atuais.length > 1
+        ? atuais.filter((_, i) => i !== index)
+        : atuais
     );
   }
 
@@ -292,7 +588,9 @@ export default function ReceitasScreen({ route }) {
       .map((etapa) => etapa.trim())
       .filter(Boolean);
 
-    const tempoNumerico = tempoNovo.trim() ? Number.parseInt(tempoNovo, 10) : null;
+    const tempoNumerico = tempoNovo.trim()
+      ? Number.parseInt(tempoNovo, 10)
+      : null;
 
     if (!nomeNovo.trim()) {
       setErroFormulario('Informe o nome da receita.');
@@ -310,26 +608,35 @@ export default function ReceitasScreen({ route }) {
     }
 
     if (ingredientesValidos.length === 0) {
-      setErroFormulario('Adicione pelo menos um ingrediente com sua quantidade.');
+      setErroFormulario(
+        'Adicione pelo menos um ingrediente com sua quantidade.'
+      );
       return;
     }
 
     if (etapas.length === 0) {
-      setErroFormulario('Descreva pelo menos uma etapa do modo de preparo.');
+      setErroFormulario(
+        'Descreva pelo menos uma etapa do modo de preparo.'
+      );
       return;
     }
 
-    if (tempoNovo.trim() && (!Number.isFinite(tempoNumerico) || tempoNumerico <= 0)) {
-      setErroFormulario('Informe um tempo de preparo válido, em minutos.');
+    if (
+      tempoNovo.trim() &&
+      (!Number.isFinite(tempoNumerico) || tempoNumerico <= 0)
+    ) {
+      setErroFormulario(
+        'Informe um tempo de preparo válido, em minutos.'
+      );
       return;
     }
 
     const dadosReceita = {
       nome: nomeNovo.trim(),
-      descricao: 'Receita adicionada por você. Confira os ingredientes e o modo de preparo.',
+      descricao:
+        'Receita adicionada por você. Confira os ingredientes e o modo de preparo.',
       categoria: categoriaNova,
       tempoPreparo: tempoNumerico,
-      // O formulário não pede porções; o valor padrão mantém compatibilidade com a API atual.
       porcoes: 1,
       imagem: imagemNova.base64,
       ingredientes: ingredientesValidos,
@@ -340,32 +647,73 @@ export default function ReceitasScreen({ route }) {
 
     try {
       const resposta = await receitaService.criar(dadosReceita);
-      const receitaDaResposta = resposta?.receita ?? resposta?.data ?? resposta ?? {};
-      const novaReceita = normalizarReceita({
-        ...dadosReceita,
-        ...receitaDaResposta,
-        imagem: receitaDaResposta?.imagem || imagemNova.base64,
-        ingredientes: receitaDaResposta?.ingredientes || ingredientesValidos,
-        preparo: receitaDaResposta?.preparo || etapas,
-      });
+
+      const receitaDaResposta =
+        resposta?.receita ?? resposta?.data ?? resposta ?? {};
+
+      const novaReceita = normalizarReceita(
+        {
+          ...dadosReceita,
+          ...receitaDaResposta,
+          imagem: receitaDaResposta?.imagem || imagemNova.base64,
+          ingredientes:
+            receitaDaResposta?.ingredientes || ingredientesValidos,
+          preparo: receitaDaResposta?.preparo || etapas,
+        },
+        categorias
+      );
 
       setReceitas((atuais) => [novaReceita, ...atuais]);
       setBusca('');
       setCategoriaAtiva('Todas');
+      setCategoriaAtivaId(null);
       setReceitaSelecionada(novaReceita);
+
       limparFormulario();
       setTela('detalhe');
     } catch (erro) {
       setErroFormulario(
-        erro?.message || 'Não foi possível salvar a receita. Tente novamente.'
+        erro?.message ||
+          'Não foi possível salvar a receita. Tente novamente.'
       );
     } finally {
       setSalvando(false);
     }
   }
 
-  function abrirReceita(receita) {
-    setReceitaSelecionada(receita);
+  async function abrirReceita(receita) {
+    if (receita.origem === 'spoonacular' && receita.spoonacularId) {
+      setCarregandoDetalhe(true);
+
+      try {
+        const detalhes = await receitaService.detalhes(receita.spoonacularId);
+
+        const receitaDetalhada = normalizarReceita(
+          {
+            ...detalhes,
+            id: `spoonacular-${receita.spoonacularId}`,
+            spoonacularId: receita.spoonacularId,
+            origem: 'spoonacular',
+            title: detalhes?.title ?? receita.nome,
+            image: detalhes?.image ?? receita.imagem,
+          },
+          categorias
+        );
+
+        setReceitaSelecionada(receitaDetalhada);
+      } catch (erro) {
+        Alert.alert(
+          'Não foi possível abrir a receita',
+          erro?.message || 'Tente novamente.'
+        );
+        return;
+      } finally {
+        setCarregandoDetalhe(false);
+      }
+    } else {
+      setReceitaSelecionada(receita);
+    }
+
     setTela('detalhe');
   }
 
@@ -378,28 +726,47 @@ export default function ReceitasScreen({ route }) {
       >
         <View style={styles.cardImagemWrap}>
           {item.imagem ? (
-            <Image source={{ uri: item.imagem }} style={styles.cardImagem} />
+            <Image
+              source={{ uri: item.imagem }}
+              style={styles.cardImagem}
+            />
           ) : (
             <View style={styles.imagemVazia}>
-              <Ionicons name="restaurant-outline" size={35} color={cores.primary} />
+              <Ionicons
+                name="restaurant-outline"
+                size={35}
+                color={cores.primary}
+              />
             </View>
           )}
+
           <Text style={styles.seloCategoria} numberOfLines={1}>
             {item.categoria}
           </Text>
         </View>
 
         <View style={styles.cardConteudo}>
-          <Text style={styles.cardNome} numberOfLines={2}>{item.nome}</Text>
+          <Text style={styles.cardNome} numberOfLines={2}>
+            {item.nome}
+          </Text>
+
           <Text style={styles.cardDescricao} numberOfLines={2}>
             {item.descricao || 'Veja os ingredientes e o modo de preparo.'}
           </Text>
+
           <View style={styles.cardRodape}>
             <Text style={styles.cardTempo}>
-              <Ionicons name="time-outline" size={14} color={cores.textSecondary} />{' '}
+              <Ionicons
+                name="time-outline"
+                size={14}
+                color={cores.textSecondary}
+              />{' '}
               {item.tempo}
             </Text>
-            <Text style={styles.verReceita}>Ver receita <Ionicons name="arrow-forward" size={13} /></Text>
+
+            <Text style={styles.verReceita}>
+              Ver receita <Ionicons name="arrow-forward" size={13} />
+            </Text>
           </View>
         </View>
       </Pressable>
@@ -411,7 +778,7 @@ export default function ReceitasScreen({ route }) {
       <>
         <FlatList
           key="lista-receitas"
-          data={receitasFiltradas}
+          data={receitasExibidas}
           keyExtractor={(item) => String(item.id)}
           renderItem={renderReceita}
           numColumns={2}
@@ -428,14 +795,25 @@ export default function ReceitasScreen({ route }) {
           }
           ListHeaderComponent={(
             <View>
-              <Text style={styles.sobretitulo}>SEU CANTINHO NA COZINHA</Text>
-              <Text style={styles.tituloPagina}>Encontre sua próxima receita</Text>
+              <Text style={styles.sobretitulo}>
+                SEU CANTINHO NA COZINHA
+              </Text>
+
+              <Text style={styles.tituloPagina}>
+                Encontre sua próxima receita
+              </Text>
+
               <Text style={styles.subtituloPagina}>
                 Pesquise pratos e descubra como preparar cada um.
               </Text>
 
               <View style={styles.campoBusca}>
-                <Ionicons name="search-outline" size={21} color={cores.textSecondary} />
+                <Ionicons
+                  name="search-outline"
+                  size={21}
+                  color={cores.textSecondary}
+                />
+
                 <TextInput
                   style={styles.inputBusca}
                   value={busca}
@@ -444,9 +822,14 @@ export default function ReceitasScreen({ route }) {
                   placeholderTextColor={cores.placeholder}
                   returnKeyType="search"
                 />
+
                 {!!busca && (
                   <Pressable onPress={() => setBusca('')} hitSlop={10}>
-                    <Ionicons name="close-circle" size={21} color={cores.textSecondary} />
+                    <Ionicons
+                      name="close-circle"
+                      size={21}
+                      color={cores.textSecondary}
+                    />
                   </Pressable>
                 )}
               </View>
@@ -457,15 +840,30 @@ export default function ReceitasScreen({ route }) {
                 contentContainerStyle={styles.filtros}
               >
                 {categoriasFiltro.map((categoria) => {
-                  const ativa = categoriaAtiva === categoria;
+                  const ativa =
+                    categoriaAtiva === categoria.nome &&
+                    (
+                      categoria.id == null ||
+                      categoriaAtivaId == null ||
+                      String(categoria.id) === String(categoriaAtivaId)
+                    );
+
                   return (
                     <Pressable
-                      key={categoria}
-                      style={[styles.filtro, ativa && styles.filtroAtivo]}
-                      onPress={() => setCategoriaAtiva(categoria)}
+                      key={`${categoria.id ?? 'todas'}-${categoria.nome}`}
+                      style={[
+                        styles.filtro,
+                        ativa && styles.filtroAtivo,
+                      ]}
+                      onPress={() => selecionarCategoria(categoria)}
                     >
-                      <Text style={[styles.filtroTexto, ativa && styles.filtroTextoAtivo]}>
-                        {categoria}
+                      <Text
+                        style={[
+                          styles.filtroTexto,
+                          ativa && styles.filtroTextoAtivo,
+                        ]}
+                      >
+                        {categoria.nome}
                       </Text>
                     </Pressable>
                   );
@@ -474,49 +872,93 @@ export default function ReceitasScreen({ route }) {
 
               <View style={styles.listaCabecalho}>
                 <View>
-                  <Text style={styles.tituloSecao}>Receitas para você</Text>
+                  <Text style={styles.tituloSecao}>
+                    Receitas para você
+                  </Text>
+
                   <Text style={styles.contagem}>
-                    {receitasFiltradas.length}{' '}
-                    {receitasFiltradas.length === 1 ? 'receita encontrada' : 'receitas encontradas'}
+                    {receitasExibidas.length}{' '}
+                    {receitasExibidas.length === 1
+                      ? 'receita encontrada'
+                      : 'receitas encontradas'}
                   </Text>
                 </View>
               </View>
 
+              {buscandoApi && (
+                <View style={styles.statusBuscaApi}>
+                  <ActivityIndicator size="small" color={cores.primary} />
+                  <Text style={styles.textoStatusBusca}>
+                    Procurando também na Spoonacular...
+                  </Text>
+                </View>
+              )}
+
+              {!!erroBuscaApi && (
+                <Text style={styles.textoErroBusca}>{erroBuscaApi}</Text>
+              )}
+
               {!!erroCarregamento && (
                 <View style={styles.caixaErro}>
-                  <Text style={styles.textoErro}>{erroCarregamento}</Text>
-                  <Pressable style={styles.botaoTentar} onPress={() => carregarDados()}>
-                    <Text style={styles.textoBotaoPrimario}>Tentar novamente</Text>
+                  <Text style={styles.textoErro}>
+                    {erroCarregamento}
+                  </Text>
+
+                  <Pressable
+                    style={styles.botaoTentar}
+                    onPress={() => carregarDados()}
+                  >
+                    <Text style={styles.textoBotaoPrimario}>
+                      Tentar novamente
+                    </Text>
                   </Pressable>
                 </View>
               )}
             </View>
           )}
           ListEmptyComponent={(
-            carregando ? (
+            carregando || buscandoApi ? (
               <View style={styles.estadoVazio}>
-                <ActivityIndicator size="large" color={cores.primary} />
-                <Text style={styles.textoVazio}>Carregando receitas...</Text>
+                <ActivityIndicator
+                  size="large"
+                  color={cores.primary}
+                />
+                <Text style={styles.textoVazio}>
+                  {buscandoApi ? 'Pesquisando receitas...' : 'Carregando receitas...'}
+                </Text>
               </View>
             ) : !erroCarregamento ? (
               <View style={styles.estadoVazio}>
-                <Ionicons name="restaurant-outline" size={42} color={cores.textSecondary} />
+                <Ionicons
+                  name="restaurant-outline"
+                  size={42}
+                  color={cores.textSecondary}
+                />
+
                 <Text style={styles.vazioTitulo}>
                   {busca || categoriaAtiva !== 'Todas'
                     ? 'Nenhuma receita encontrada'
                     : 'Ainda não há receitas cadastradas'}
                 </Text>
+
                 <Text style={styles.textoVazio}>
                   {busca || categoriaAtiva !== 'Todas'
                     ? 'Tente outro nome, ingrediente ou categoria.'
                     : 'Adicione uma receita para começar sua coleção.'}
                 </Text>
+
                 {(busca || categoriaAtiva !== 'Todas') && (
                   <Pressable
                     style={styles.botaoSecundario}
-                    onPress={() => { setBusca(''); setCategoriaAtiva('Todas'); }}
+                    onPress={() => {
+                      setBusca('');
+                      setCategoriaAtiva('Todas');
+                      setCategoriaAtivaId(null);
+                    }}
                   >
-                    <Text style={styles.textoBotaoSecundario}>Limpar filtros</Text>
+                    <Text style={styles.textoBotaoSecundario}>
+                      Limpar filtros
+                    </Text>
                   </Pressable>
                 )}
               </View>
@@ -524,9 +966,14 @@ export default function ReceitasScreen({ route }) {
           )}
         />
 
-        <Pressable style={styles.botaoFlutuante} onPress={abrirCadastro}>
+        <Pressable
+          style={styles.botaoFlutuante}
+          onPress={abrirCadastro}
+        >
           <Ionicons name="add" size={25} color="#FFFFFF" />
-          <Text style={styles.textoBotaoFlutuante}>Adicionar receita</Text>
+          <Text style={styles.textoBotaoFlutuante}>
+            Adicionar receita
+          </Text>
         </Pressable>
       </>
     );
@@ -534,6 +981,7 @@ export default function ReceitasScreen({ route }) {
 
   function renderDetalhe() {
     const receita = receitaSelecionada;
+
     if (!receita) return null;
 
     return (
@@ -543,42 +991,67 @@ export default function ReceitasScreen({ route }) {
         contentContainerStyle={styles.conteudoTela}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable style={styles.botaoVoltar} onPress={voltarParaLista}>
-          <Ionicons name="arrow-back" size={19} color={cores.primary} />
-          <Text style={styles.textoVoltar}>Voltar para receitas</Text>
+        <Pressable
+          style={styles.botaoVoltar}
+          onPress={voltarParaLista}
+        >
+          <Ionicons
+            name="arrow-back"
+            size={19}
+            color={cores.primary}
+          />
+          <Text style={styles.textoVoltar}>
+            Voltar para receitas
+          </Text>
         </Pressable>
 
         <View style={styles.detalheImagemWrap}>
           {receita.imagem ? (
-            <Image source={{ uri: receita.imagem }} style={styles.detalheImagem} />
+            <Image
+              source={{ uri: receita.imagem }}
+              style={styles.detalheImagem}
+            />
           ) : (
             <View style={styles.detalheImagemVazia}>
-              <Ionicons name="restaurant-outline" size={54} color={cores.primary} />
+              <Ionicons
+                name="restaurant-outline"
+                size={55}
+                color={cores.primary}
+              />
             </View>
           )}
-          <Text style={styles.detalheSelo}>{receita.categoria}</Text>
+
+          <Text style={styles.detalheSelo}>
+            {receita.categoria}
+          </Text>
         </View>
 
         <View style={styles.detalheConteudo}>
-          <Text style={styles.sobretitulo}>MODO DE PREPARO</Text>
-          <Text style={styles.detalheTitulo}>{receita.nome}</Text>
+          <Text style={styles.detalheTitulo}>
+            {receita.nome}
+          </Text>
+
           {!!receita.descricao && (
-            <Text style={styles.detalheDescricao}>{receita.descricao}</Text>
+            <Text style={styles.detalheDescricao}>
+              {receita.descricao}
+            </Text>
           )}
 
           <View style={styles.infosReceita}>
             <View style={styles.infoItem}>
-              <Ionicons name="time-outline" size={17} color={cores.primary} />
+              <Ionicons name="time-outline" size={16} color={cores.primary} />
               <Text style={styles.infoTexto}>{receita.tempo}</Text>
             </View>
-            {Number(receita.porcoes) > 1 && (
-              <View style={styles.infoItem}>
-                <Ionicons name="people-outline" size={17} color={cores.primary} />
-                <Text style={styles.infoTexto}>{receita.porcoes} porções</Text>
-              </View>
-            )}
+
             <View style={styles.infoItem}>
-              <Ionicons name="restaurant-outline" size={17} color={cores.primary} />
+              <Ionicons name="restaurant-outline" size={16} color={cores.primary} />
+              <Text style={styles.infoTexto}>
+                {receita.porcoes} porção(ões)
+              </Text>
+            </View>
+
+            <View style={styles.infoItem}>
+              <Ionicons name="bar-chart-outline" size={16} color={cores.primary} />
               <Text style={styles.infoTexto}>{receita.dificuldade}</Text>
             </View>
           </View>
@@ -588,42 +1061,75 @@ export default function ReceitasScreen({ route }) {
               <View style={styles.iconeBloco}>
                 <Ionicons name="basket-outline" size={22} color={cores.primary} />
               </View>
+
               <View style={styles.tituloBlocoTexto}>
-                <Text style={styles.tituloSecao}>Ingredientes</Text>
-                <Text style={styles.legendaSecao}>Tudo que você vai precisar</Text>
+                <Text style={styles.tituloBlocoTextoPrincipal}>
+                  Ingredientes
+                </Text>
+                <Text style={styles.legendaSecao}>
+                  Tudo o que você vai precisar
+                </Text>
               </View>
             </View>
 
-            {receita.ingredientes.length > 0 ? receita.ingredientes.map((ingrediente, index) => (
-              <View style={styles.linhaIngrediente} key={`${ingrediente.nome}-${index}`}>
-                <Text style={styles.quantidadeIngrediente}>{ingrediente.quantidade}</Text>
-                <Text style={styles.nomeIngrediente}>{ingrediente.nome}</Text>
-              </View>
-            )) : (
-              <Text style={styles.textoVazio}>Nenhum ingrediente informado.</Text>
+            {receita.ingredientes.length > 0 ? (
+              receita.ingredientes.map((ingrediente, index) => (
+                <View
+                  key={`${ingrediente.nome}-${index}`}
+                  style={styles.linhaIngrediente}
+                >
+                  <Text style={styles.quantidadeIngrediente}>
+                    {ingrediente.quantidade}
+                  </Text>
+                  <Text style={styles.nomeIngrediente}>
+                    {ingrediente.nome}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <Text style={styles.textoVazio}>
+                Os ingredientes não estão disponíveis.
+              </Text>
             )}
           </View>
 
           <View style={styles.secaoDetalhe}>
             <View style={styles.tituloBloco}>
               <View style={styles.iconeBloco}>
-                <Ionicons name="restaurant-outline" size={22} color={cores.primary} />
+                <Ionicons name="list-outline" size={22} color={cores.primary} />
               </View>
+
               <View style={styles.tituloBlocoTexto}>
-                <Text style={styles.tituloSecao}>Como fazer</Text>
-                <Text style={styles.legendaSecao}>Siga o passo a passo</Text>
+                <Text style={styles.tituloBlocoTextoPrincipal}>
+                  Modo de preparo
+                </Text>
+                <Text style={styles.legendaSecao}>
+                  Siga as etapas para preparar sua receita
+                </Text>
               </View>
             </View>
 
-            {receita.preparo.length > 0 ? receita.preparo.map((etapa, index) => (
-              <View style={styles.linhaEtapa} key={`${receita.id}-etapa-${index}`}>
-                <View style={styles.numeroEtapa}>
-                  <Text style={styles.numeroEtapaTexto}>{index + 1}</Text>
+            {receita.preparo.length > 0 ? (
+              receita.preparo.map((etapa, index) => (
+                <View
+                  key={`etapa-${index}`}
+                  style={styles.linhaEtapa}
+                >
+                  <View style={styles.numeroEtapa}>
+                    <Text style={styles.numeroEtapaTexto}>
+                      {index + 1}
+                    </Text>
+                  </View>
+
+                  <Text style={styles.textoEtapa}>
+                    {etapa}
+                  </Text>
                 </View>
-                <Text style={styles.textoEtapa}>{etapa}</Text>
-              </View>
-            )) : (
-              <Text style={styles.textoVazio}>Nenhuma etapa de preparo informada.</Text>
+              ))
+            ) : (
+              <Text style={styles.textoVazio}>
+                O modo de preparo não está disponível para esta receita.
+              </Text>
             )}
           </View>
         </View>
@@ -634,146 +1140,189 @@ export default function ReceitasScreen({ route }) {
   function renderCadastro() {
     return (
       <KeyboardAvoidingView
-        key="cadastro-receita"
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
           style={styles.scrollTela}
-          contentContainerStyle={styles.conteudoCadastro}
+          contentContainerStyle={styles.conteudoTela}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Pressable style={styles.botaoVoltar} onPress={voltarParaLista}>
-            <Ionicons name="arrow-back" size={19} color={cores.primary} />
-            <Text style={styles.textoVoltar}>Voltar para receitas</Text>
+          <Pressable
+            style={styles.botaoVoltar}
+            onPress={voltarParaLista}
+          >
+            <Ionicons
+              name="arrow-back"
+              size={19}
+              color={cores.primary}
+            />
+            <Text style={styles.textoVoltar}>
+              Voltar para receitas
+            </Text>
           </Pressable>
 
-          <Text style={styles.sobretitulo}>COMPARTILHE SEU SABOR</Text>
-          <Text style={styles.tituloPagina}>Adicionar nova receita</Text>
+          <Text style={styles.sobretitulo}>
+            SUA COZINHA, SUAS CRIAÇÕES
+          </Text>
+
+          <Text style={styles.tituloPagina}>
+            Adicionar receita
+          </Text>
+
           <Text style={styles.subtituloPagina}>
-            Escolha uma foto, informe os ingredientes e explique como preparar.
+            Compartilhe uma receita com sua coleção.
           </Text>
 
           <View style={styles.secaoFormulario}>
-            <View style={styles.tituloBloco}>
-              <View style={styles.iconeBloco}>
-                <Ionicons name="image-outline" size={22} color={cores.primary} />
-              </View>
-              <View style={styles.tituloBlocoTexto}>
-                <Text style={styles.tituloSecao}>Foto da receita</Text>
-                <Text style={styles.legendaSecao}>Escolha uma imagem para seu prato.</Text>
-              </View>
-            </View>
+            <Text style={styles.labelCampo}>
+              Nome da receita
+            </Text>
 
-            <Pressable style={styles.areaUpload} onPress={selecionarImagem}>
-              {imagemNova?.uri ? (
-                <Image source={{ uri: imagemNova.uri }} style={styles.previewUpload} />
-              ) : (
-                <View style={styles.placeholderUpload}>
-                  <Ionicons name="add" size={32} color={cores.primary} />
-                </View>
-              )}
-              <View style={styles.textoUploadWrap}>
-                <Text style={styles.textoUpload}>
-                  {imagemNova ? 'Trocar foto' : 'Adicionar foto'}
-                </Text>
-                <Text style={styles.ajudaUpload}>Imagem JPG, PNG ou WEBP · até 12 MB</Text>
-              </View>
-              <Ionicons name="cloud-upload-outline" size={23} color={cores.primary} />
-            </Pressable>
-          </View>
-
-          <View style={styles.secaoFormulario}>
-            <View style={styles.tituloBloco}>
-              <View style={styles.iconeBloco}>
-                <Ionicons name="document-text-outline" size={22} color={cores.primary} />
-              </View>
-              <View style={styles.tituloBlocoTexto}>
-                <Text style={styles.tituloSecao}>Informações da receita</Text>
-                <Text style={styles.legendaSecao}>Conte qual é o prato.</Text>
-              </View>
-            </View>
-
-            <Text style={styles.labelCampo}>Nome da receita *</Text>
             <TextInput
               style={styles.input}
               value={nomeNovo}
               onChangeText={setNomeNovo}
               placeholder="Ex.: Bolo de cenoura"
               placeholderTextColor={cores.placeholder}
-              maxLength={100}
             />
 
-            <Text style={styles.labelCampo}>Categoria *</Text>
-            <Pressable style={styles.seletorCategoria} onPress={() => setMostrarCategorias(true)}>
-              <Text style={[styles.textoSeletor, !categoriaNova && styles.placeholderSeletor]}>
+            <Text style={styles.labelCampo}>
+              Categoria
+            </Text>
+
+            <Pressable
+              style={styles.seletorCategoria}
+              onPress={() => setMostrarCategorias(true)}
+            >
+              <Text
+                style={[
+                  styles.textoSeletor,
+                  !categoriaNova && styles.placeholderSeletor,
+                ]}
+              >
                 {categoriaNova || 'Selecione uma categoria'}
               </Text>
-              <Ionicons name="chevron-down" size={19} color={cores.textSecondary} />
+
+              <Ionicons
+                name="chevron-down"
+                size={18}
+                color={cores.textSecondary}
+              />
             </Pressable>
 
-            <Text style={styles.labelCampo}>Tempo de preparo (minutos)</Text>
+            <Text style={styles.labelCampo}>
+              Tempo de preparo (minutos)
+            </Text>
+
             <TextInput
               style={styles.input}
               value={tempoNovo}
               onChangeText={setTempoNovo}
-              placeholder="Ex.: 40"
+              placeholder="Ex.: 30"
               placeholderTextColor={cores.placeholder}
-              keyboardType="number-pad"
+              keyboardType="numeric"
             />
+
+            <Text style={styles.labelCampo}>
+              Foto da receita
+            </Text>
+
+            <Pressable
+              style={styles.areaUpload}
+              onPress={selecionarImagem}
+            >
+              {imagemNova?.uri ? (
+                <Image
+                  source={{ uri: imagemNova.uri }}
+                  style={styles.previewUpload}
+                />
+              ) : (
+                <View style={styles.placeholderUpload}>
+                  <Ionicons
+                    name="camera-outline"
+                    size={29}
+                    color={cores.primary}
+                  />
+                </View>
+              )}
+
+              <View style={styles.textoUploadWrap}>
+                <Text style={styles.textoUpload}>
+                  {imagemNova ? 'Trocar imagem' : 'Adicionar imagem'}
+                </Text>
+                <Text style={styles.ajudaUpload}>
+                  Escolha uma foto da galeria do seu dispositivo.
+                </Text>
+              </View>
+            </Pressable>
           </View>
 
           <View style={styles.secaoFormulario}>
             <View style={styles.cabecalhoIngredientes}>
-              <View style={[styles.tituloBloco, styles.tituloBlocoSemMargem]}>
-                <View style={styles.iconeBloco}>
-                  <Ionicons name="nutrition-outline" size={22} color={cores.primary} />
-                </View>
-                <View style={styles.tituloBlocoTexto}>
-                  <Text style={styles.tituloSecao}>Ingredientes</Text>
-                  <Text style={styles.legendaSecao}>Informe quantidade e nome.</Text>
-                </View>
-              </View>
-              <Pressable style={styles.botaoAdicionarLinha} onPress={adicionarIngrediente}>
-                <Ionicons name="add" size={16} color={cores.primary} />
-                <Text style={styles.textoAdicionarLinha}>Adicionar</Text>
+              <Text style={styles.tituloBlocoTextoPrincipal}>
+                Ingredientes
+              </Text>
+
+              <Pressable
+                style={styles.botaoAdicionarLinha}
+                onPress={adicionarIngrediente}
+              >
+                <Ionicons name="add" size={17} color={cores.primary} />
+                <Text style={styles.textoAdicionarLinha}>
+                  Adicionar
+                </Text>
               </Pressable>
             </View>
 
             {ingredientesNovos.map((ingrediente, index) => (
-              <View style={styles.linhaIngredienteFormulario} key={`ingrediente-${index}`}>
+              <View
+                key={`ingrediente-form-${index}`}
+                style={styles.linhaIngredienteFormulario}
+              >
                 <View style={styles.camposIngrediente}>
                   <View style={styles.campoQuantidade}>
-                    <Text style={styles.labelCampo}>Quantidade</Text>
+                    <Text style={styles.labelCampo}>
+                      Quantidade
+                    </Text>
+
                     <TextInput
                       style={styles.input}
                       value={ingrediente.quantidade}
-                      onChangeText={(valor) => alterarIngrediente(index, 'quantidade', valor)}
+                      onChangeText={(valor) =>
+                        alterarIngrediente(index, 'quantidade', valor)
+                      }
                       placeholder="Ex.: 2 xícaras"
                       placeholderTextColor={cores.placeholder}
                     />
                   </View>
+
                   <View style={styles.campoNomeIngrediente}>
-                    <Text style={styles.labelCampo}>Ingrediente</Text>
+                    <Text style={styles.labelCampo}>
+                      Ingrediente
+                    </Text>
+
                     <TextInput
                       style={styles.input}
                       value={ingrediente.nome}
-                      onChangeText={(valor) => alterarIngrediente(index, 'nome', valor)}
-                      placeholder="Ex.: farinha de trigo"
+                      onChangeText={(valor) =>
+                        alterarIngrediente(index, 'nome', valor)
+                      }
+                      placeholder="Ex.: Farinha"
                       placeholderTextColor={cores.placeholder}
                     />
                   </View>
                 </View>
+
                 <Pressable
                   style={styles.botaoRemoverLinha}
                   onPress={() => removerIngrediente(index)}
-                  disabled={ingredientesNovos.length === 1}
                 >
                   <Ionicons
                     name="trash-outline"
-                    size={19}
-                    color={ingredientesNovos.length === 1 ? cores.desabilitado : cores.danger}
+                    size={17}
+                    color={cores.danger}
                   />
                 </Pressable>
               </View>
@@ -781,22 +1330,19 @@ export default function ReceitasScreen({ route }) {
           </View>
 
           <View style={styles.secaoFormulario}>
-            <View style={styles.tituloBloco}>
-              <View style={styles.iconeBloco}>
-                <Ionicons name="flame-outline" size={22} color={cores.primary} />
-              </View>
-              <View style={styles.tituloBlocoTexto}>
-                <Text style={styles.tituloSecao}>Como fazer</Text>
-                <Text style={styles.legendaSecao}>Escreva cada etapa em uma linha.</Text>
-              </View>
-            </View>
+            <Text style={styles.tituloBlocoTextoPrincipal}>
+              Modo de preparo
+            </Text>
 
-            <Text style={styles.labelCampo}>Modo de preparo *</Text>
+            <Text style={styles.legendaSecao}>
+              Escreva cada etapa em uma linha separada.
+            </Text>
+
             <TextInput
               style={[styles.input, styles.inputMultiline]}
               value={preparoNovo}
               onChangeText={setPreparoNovo}
-              placeholder={'1. Separe os ingredientes.\n2. Misture tudo em uma tigela.\n3. Leve ao forno ou ao fogo até ficar pronto.'}
+              placeholder={'1. Misture os ingredientes.\n2. Leve ao forno.\n3. Sirva.'}
               placeholderTextColor={cores.placeholder}
               multiline
               textAlignVertical="top"
@@ -805,27 +1351,37 @@ export default function ReceitasScreen({ route }) {
 
           {!!erroFormulario && (
             <View style={styles.caixaErro}>
-              <Text style={styles.textoErro}>{erroFormulario}</Text>
+              <Text style={styles.textoErro}>
+                {erroFormulario}
+              </Text>
             </View>
           )}
 
           <View style={styles.acoesFormulario}>
             <Pressable
               style={styles.botaoCancelar}
-              onPress={() => { limparFormulario(); setTela('lista'); }}
+              onPress={voltarParaLista}
               disabled={salvando}
             >
-              <Text style={styles.textoBotaoCancelar}>Cancelar</Text>
+              <Text style={styles.textoBotaoCancelar}>
+                Cancelar
+              </Text>
             </Pressable>
+
             <Pressable
-              style={[styles.botaoSalvar, salvando && styles.botaoDesabilitado]}
+              style={[
+                styles.botaoSalvar,
+                salvando && styles.botaoDesabilitado,
+              ]}
               onPress={salvarReceita}
               disabled={salvando}
             >
               {salvando ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.textoBotaoPrimario}>Salvar receita</Text>
+                <Text style={styles.textoBotaoPrimario}>
+                  Salvar receita
+                </Text>
               )}
             </Pressable>
           </View>
@@ -837,15 +1393,31 @@ export default function ReceitasScreen({ route }) {
           animationType="fade"
           onRequestClose={() => setMostrarCategorias(false)}
         >
-          <View style={styles.modalFundo}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={() => setMostrarCategorias(false)} />
-            <View style={styles.modalConteudo}>
+          <Pressable
+            style={styles.modalFundo}
+            onPress={() => setMostrarCategorias(false)}
+          >
+            <Pressable
+              style={styles.modalConteudo}
+              onPress={(evento) => evento.stopPropagation()}
+            >
               <View style={styles.modalCabecalho}>
-                <Text style={styles.tituloSecao}>Escolha uma categoria</Text>
-                <Pressable onPress={() => setMostrarCategorias(false)} hitSlop={10}>
-                  <Ionicons name="close" size={24} color={cores.text} />
+                <Text style={styles.tituloBlocoTextoPrincipal}>
+                  Escolha uma categoria
+                </Text>
+
+                <Pressable
+                  onPress={() => setMostrarCategorias(false)}
+                  hitSlop={10}
+                >
+                  <Ionicons
+                    name="close"
+                    size={22}
+                    color={cores.textSecondary}
+                  />
                 </Pressable>
               </View>
+
               <ScrollView style={styles.listaCategoriasModal}>
                 {categorias.map((categoria) => (
                   <Pressable
@@ -856,27 +1428,41 @@ export default function ReceitasScreen({ route }) {
                       setMostrarCategorias(false);
                     }}
                   >
-                    <Text style={styles.textoOpcaoCategoria}>{categoria.nome}</Text>
+                    <Text style={styles.textoOpcaoCategoria}>
+                      {categoria.nome}
+                    </Text>
+
                     {categoriaNova === categoria.nome && (
-                      <Ionicons name="checkmark-circle" size={20} color={cores.primary} />
+                      <Ionicons
+                        name="checkmark"
+                        size={19}
+                        color={cores.primary}
+                      />
                     )}
                   </Pressable>
                 ))}
               </ScrollView>
-            </View>
-          </View>
+            </Pressable>
+          </Pressable>
         </Modal>
       </KeyboardAvoidingView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {tela === 'cadastro'
-        ? renderCadastro()
-        : tela === 'detalhe'
-          ? renderDetalhe()
-          : renderLista()}
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      {carregandoDetalhe && (
+        <View style={styles.carregandoDetalhe}>
+          <ActivityIndicator size="large" color={cores.primary} />
+          <Text style={styles.textoVazio}>
+            Carregando receita...
+          </Text>
+        </View>
+      )}
+
+      {tela === 'lista' && renderLista()}
+      {tela === 'detalhe' && renderDetalhe()}
+      {tela === 'cadastro' && renderCadastro()}
     </SafeAreaView>
   );
 }
@@ -885,30 +1471,11 @@ const criarEstilos = (cores) => StyleSheet.create({
   flex: { flex: 1 },
   container: { flex: 1, backgroundColor: cores.background },
   scrollTela: { flex: 1 },
-  listaConteudo: { paddingHorizontal: 17, paddingTop: 14, paddingBottom: 95 },
-  conteudoTela: { paddingHorizontal: 17, paddingTop: 12, paddingBottom: 35 },
-  conteudoCadastro: { paddingHorizontal: 17, paddingTop: 12, paddingBottom: 35 },
-
-  sobretitulo: {
-    color: cores.primary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    marginBottom: 8,
-  },
-  tituloPagina: {
-    color: cores.text,
-    fontSize: 27,
-    lineHeight: 33,
-    fontWeight: '800',
-    marginBottom: 7,
-  },
-  subtituloPagina: {
-    color: cores.textSecondary,
-    fontSize: 13,
-    lineHeight: 20,
-    marginBottom: 18,
-  },
+  conteudoTela: { padding: 17, paddingBottom: 35 },
+  listaConteudo: { padding: 17, paddingBottom: 100 },
+  sobretitulo: { color: cores.primary, fontSize: 9, fontWeight: '900', letterSpacing: 1.5, marginBottom: 8 },
+  tituloPagina: { color: cores.primaryDark, fontSize: 25, fontWeight: '900', lineHeight: 31 },
+  subtituloPagina: { color: cores.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 7, marginBottom: 18 },
 
   campoBusca: {
     minHeight: 53,
@@ -938,6 +1505,9 @@ const criarEstilos = (cores) => StyleSheet.create({
   listaCabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   tituloSecao: { color: cores.text, fontSize: 17, fontWeight: '800' },
   contagem: { color: cores.textSecondary, fontSize: 11, marginTop: 4 },
+  statusBuscaApi: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  textoStatusBusca: { color: cores.textSecondary, fontSize: 11 },
+  textoErroBusca: { color: cores.danger, fontSize: 11, marginBottom: 10 },
   linhaCards: { justifyContent: 'space-between', gap: 10 },
   cardReceita: {
     flex: 1,
@@ -1014,6 +1584,7 @@ const criarEstilos = (cores) => StyleSheet.create({
   tituloBlocoSemMargem: { marginBottom: 0 },
   iconeBloco: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: cores.primaryLight },
   tituloBlocoTexto: { flex: 1 },
+  tituloBlocoTextoPrincipal: { color: cores.text, fontSize: 15, fontWeight: '800' },
   legendaSecao: { color: cores.textSecondary, fontSize: 10, marginTop: 3 },
   linhaIngrediente: { flexDirection: 'row', gap: 12, borderBottomWidth: 1, borderBottomColor: cores.border, paddingVertical: 11 },
   quantidadeIngrediente: { minWidth: 94, color: cores.primary, fontWeight: '800', fontSize: 12 },

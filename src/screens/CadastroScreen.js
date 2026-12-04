@@ -1,4 +1,3 @@
-
 import React, { useState, useMemo } from 'react';
 import {
   View,
@@ -17,11 +16,15 @@ import { authService } from '../services/api';
 export default function CadastroScreen({ navigation }) {
   const { cores: colors } = useTema();
   const styles = useMemo(() => criarEstilos(colors), [colors]);
+
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [carregando, setCarregando] = useState(false);
+
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
 
   async function cadastrar() {
     if (!nome.trim() || !email.trim() || !senha || !confirmarSenha) {
@@ -50,7 +53,6 @@ export default function CadastroScreen({ navigation }) {
     try {
       setCarregando(true);
 
-      // Envia todos os campos exigidos pelo Back-End.
       await authService.cadastrar(
         nome.trim(),
         email.trim(),
@@ -99,7 +101,7 @@ export default function CadastroScreen({ navigation }) {
           />
         </View>
 
-        <Text style={styles.logoText}>ReceitaJá</Text>
+        <Text style={styles.logoText}>NutriPlan</Text>
       </View>
 
       <View style={styles.form}>
@@ -113,6 +115,7 @@ export default function CadastroScreen({ navigation }) {
         <TextInput
           style={styles.input}
           placeholder="Digite seu nome"
+          placeholderTextColor={colors.textSecondary}
           value={nome}
           onChangeText={setNome}
           autoCapitalize="words"
@@ -122,6 +125,7 @@ export default function CadastroScreen({ navigation }) {
         <TextInput
           style={styles.input}
           placeholder="Digite seu email"
+          placeholderTextColor={colors.textSecondary}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
@@ -130,22 +134,56 @@ export default function CadastroScreen({ navigation }) {
         />
 
         <Text style={styles.label}>Senha</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Crie uma senha"
-          secureTextEntry
-          value={senha}
-          onChangeText={setSenha}
-        />
+        <View style={styles.passwordContainer}>
+          <TextInput
+            style={styles.passwordInput}
+            placeholder="Crie uma senha"
+            placeholderTextColor={colors.textSecondary}
+            secureTextEntry={!mostrarSenha}
+            value={senha}
+            onChangeText={setSenha}
+          />
+
+          <TouchableOpacity
+            style={styles.eyeButton}
+            onPress={() => setMostrarSenha(!mostrarSenha)}
+          >
+            <Ionicons
+              name={mostrarSenha ? 'eye-off-outline' : 'eye-outline'}
+              size={22}
+              color={colors.textSecondary}
+            />
+          </TouchableOpacity>
+        </View>
 
         <Text style={styles.label}>Confirmar senha</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Digite novamente sua senha"
-          secureTextEntry
-          value={confirmarSenha}
-          onChangeText={setConfirmarSenha}
-        />
+        <View style={styles.passwordContainer}>
+          <TextInput
+            style={styles.passwordInput}
+            placeholder="Digite novamente sua senha"
+            placeholderTextColor={colors.textSecondary}
+            secureTextEntry={!mostrarConfirmarSenha}
+            value={confirmarSenha}
+            onChangeText={setConfirmarSenha}
+          />
+
+          <TouchableOpacity
+            style={styles.eyeButton}
+            onPress={() =>
+              setMostrarConfirmarSenha(!mostrarConfirmarSenha)
+            }
+          >
+            <Ionicons
+              name={
+                mostrarConfirmarSenha
+                  ? 'eye-off-outline'
+                  : 'eye-outline'
+              }
+              size={22}
+              color={colors.textSecondary}
+            />
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
           style={[
@@ -242,6 +280,28 @@ const criarEstilos = (colors) => StyleSheet.create({
     marginBottom: 17,
     fontSize: 14,
     color: colors.text,
+  },
+  passwordContainer: {
+    height: 49,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 13,
+    marginBottom: 17,
+  },
+  passwordInput: {
+    flex: 1,
+    height: '100%',
+    fontSize: 14,
+    color: colors.text,
+    paddingVertical: 0,
+  },
+  eyeButton: {
+    padding: 5,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   button: {
     height: 52,

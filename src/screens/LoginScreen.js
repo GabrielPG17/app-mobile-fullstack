@@ -70,7 +70,7 @@ export default function LoginScreen({ navigation }) {
           />
         </View>
 
-        <Text style={styles.logoText}>ReceitaJá</Text>
+        <Text style={styles.logoText}>NutriPlan</Text>
         <Text style={styles.subtitle}>Sua cozinha, suas escolhas.</Text>
       </View>
 
@@ -130,9 +130,6 @@ export default function LoginScreen({ navigation }) {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.forgot}>
-          <Text style={styles.forgotText}>Esqueceu sua senha?</Text>
-        </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.button}
@@ -167,7 +164,7 @@ export default function LoginScreen({ navigation }) {
       </View>
 
       <Text style={styles.footer}>
-        ReceitaJá - Transformando sua alimentação.
+        NutriPlan - Transformando sua alimentação.
       </Text>
     </ScrollView>
   );

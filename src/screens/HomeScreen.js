@@ -72,7 +72,7 @@ export default function HomeScreen({ navigation }) {
       {/* Banner de boas-vindas */}
       <View style={styles.banner}>
         <Text style={styles.bannerTitle}>
-          Bem-vindo ao ReceitasJA!
+          Bem-vindo ao NutriPlan!
         </Text>
 
         <Text style={styles.bannerDescription}>
@@ -122,7 +122,7 @@ export default function HomeScreen({ navigation }) {
       {/* Rodapé */}
       <View style={styles.footer}>
         <Text style={styles.footerText}>
-          ReceitasJA - Organize sua alimentação.
+          NutriPlan - Organize sua alimentação.
         </Text>
       </View>
     </ScrollView>

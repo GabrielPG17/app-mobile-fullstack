@@ -1,4 +1,3 @@
-
 import Constants from 'expo-constants';
 
 // Detecta automaticamente o IP do computador que está executando o Expo.
@@ -15,22 +14,15 @@ export const API_URL =
 // Usuário logado nesta sessão.
 let usuarioAtual = null;
 
-// Salva os dados do usuário e garante que o token fique disponível.
 export function salvarUsuario(usuario) {
   const dados = usuario?.usuario ?? usuario?.data ?? usuario;
-
   if (!dados || !dados.token) {
     usuarioAtual = null;
     throw new Error(
       'O login não retornou um token válido. Verifique a resposta do Back-End.'
     );
   }
-
-  usuarioAtual = {
-    ...dados,
-    token: dados.token,
-    tipo: 'Bearer',
-  };
+  usuarioAtual = { ...dados, token: dados.token, tipo: 'Bearer' };
 }
 
 export function lerUsuario() {
@@ -41,7 +33,6 @@ export function limparUsuario() {
   usuarioAtual = null;
 }
 
-// Erro personalizado da API.
 export class ErroApi extends Error {
   constructor(status, mensagem, campos) {
     super(mensagem);
@@ -60,21 +51,16 @@ const MENSAGENS = {
   500: 'Erro interno no servidor.',
 };
 
-// Função principal para realizar requisições.
-async function pedir(caminho, opcoes = {}, detalhado = false) {
+async function pedir(caminho, opcoes = {}) {
   const usuario = usuarioAtual;
-
   const headers = {
     'Content-Type': 'application/json',
     ...(opcoes.headers ?? {}),
   };
 
-  // Envia o ID do usuário, quando disponível.
   if (usuario?.id != null) {
     headers['X-Usuario-Id'] = String(usuario.id);
   }
-
-  // Envia o JWT no formato esperado pelo Spring Security.
   if (usuario?.token) {
     headers.Authorization = `Bearer ${usuario.token}`;
   }
@@ -85,7 +71,6 @@ async function pedir(caminho, opcoes = {}, detalhado = false) {
   console.log('Authorization enviado:', !!headers.Authorization);
 
   let resposta;
-
   try {
     resposta = await fetch(`${API_URL}${caminho}`, {
       ...opcoes,
@@ -100,7 +85,6 @@ async function pedir(caminho, opcoes = {}, detalhado = false) {
 
   if (!resposta.ok) {
     let corpo = {};
-
     try {
       corpo = await resposta.json();
     } catch {
@@ -115,22 +99,13 @@ async function pedir(caminho, opcoes = {}, detalhado = false) {
       MENSAGENS[resposta.status] ??
       `Erro ${resposta.status}.`;
 
-    throw new ErroApi(
-      resposta.status,
-      mensagem,
-      corpo.campos ?? corpo.errors
-    );
+    throw new ErroApi(resposta.status, mensagem, corpo.campos ?? corpo.errors);
   }
 
-  if (resposta.status === 204) {
-    return undefined;
-  }
+  if (resposta.status === 204) return undefined;
 
   const texto = await resposta.text();
-
-  if (!texto) {
-    return undefined;
-  }
+  if (!texto) return undefined;
 
   try {
     return JSON.parse(texto);
@@ -139,109 +114,74 @@ async function pedir(caminho, opcoes = {}, detalhado = false) {
   }
 }
 
-// Autenticação.
 export const authService = {
   login: async (email, senha) => {
     const resposta = await pedir('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({
-        email,
-        senha,
-      }),
+      body: JSON.stringify({ email, senha }),
     });
-
     return resposta?.usuario ?? resposta?.data ?? resposta;
   },
-
   cadastrar: (nome, email, senha, confirmarSenha) =>
     pedir('/api/auth/cadastro', {
       method: 'POST',
-      body: JSON.stringify({
-        nome,
-        email,
-        senha,
-        confirmarSenha,
-      }),
+      body: JSON.stringify({ nome, email, senha, confirmarSenha }),
     }),
 };
 
-// Receitas.
 export const receitaService = {
   buscar: async (nome) => {
     const dados = await pedir(
       `/api/receitas/buscar?nome=${encodeURIComponent(nome)}`
     );
-
-    return dados.results ?? [];
+    return dados?.results ?? dados?.data?.results ?? [];
   },
-
-    listarTodas: () =>
-    pedir('/api/receitas/todas'),
-
+  detalhes: (spoonacularId) =>
+    pedir(`/api/receitas/${encodeURIComponent(spoonacularId)}`),
+  listarTodas: () => pedir('/api/receitas/todas'),
   criar: (dados) =>
     pedir('/api/receitas', {
       method: 'POST',
       body: JSON.stringify(dados),
     }),
-
   importar: (spoonacularId) =>
     pedir(`/api/receitas/importar/${spoonacularId}`, {
       method: 'POST',
     }),
-
-  listarRecentes: () =>
-    pedir('/api/receitas/recentes'),
-
+  listarRecentes: () => pedir('/api/receitas/recentes'),
   registrarRecente: (receitaId) =>
     pedir('/api/receitas/recentes', {
       method: 'POST',
-      body: JSON.stringify({
-        receitaId,
-      }),
+      body: JSON.stringify({ receitaId }),
     }),
 };
 
 export const categoriaService = {
-  listar: () =>
-    pedir('/api/categorias'),
+  listar: () => pedir('/api/categorias'),
 };
 
-// Planos alimentares.
 export const planoService = {
-  listar: () =>
-    pedir('/api/planos'),
-
-  buscar: (id) =>
-    pedir(`/api/planos/${id}`),
-
+  listar: () => pedir('/api/planos'),
+  buscar: (id) => pedir(`/api/planos/${id}`),
   criar: (dados) =>
     pedir('/api/planos', {
       method: 'POST',
       body: JSON.stringify(dados),
     }),
-
   adicionarRefeicao: (planoId, dados) =>
     pedir(`/api/planos/${planoId}/refeicoes`, {
       method: 'POST',
       body: JSON.stringify(dados),
     }),
-
-  excluir: (id) =>
-    pedir(`/api/planos/${id}`, {
-      method: 'DELETE',
-    }),
-
+  excluir: (id) => pedir(`/api/planos/${id}`, { method: 'DELETE' }),
   removerRefeicao: (planoId, refeicaoId) =>
     pedir(`/api/planos/${planoId}/refeicoes/${refeicaoId}`, {
       method: 'DELETE',
     }),
 };
 
-// Perfil.
 export const perfilService = {
-  buscar: () =>
-    pedir('/api/perfil/me'),
-
+  buscar: () => pedir('/api/perfil/me'),
   atualizar: (dados) =>
     pedir('/api/perfil/me', {
       method: 'PUT',
@@ -249,15 +189,10 @@ export const perfilService = {
     }),
 };
 
-// Conta.
 export const contaService = {
   alterarSenha: (senhaAtual, novaSenha, confirmarSenha) =>
     pedir('/api/conta/alterar-senha', {
       method: 'POST',
-      body: JSON.stringify({
-        senhaAtual,
-        novaSenha,
-        confirmarSenha,
-      }),
+      body: JSON.stringify({ senhaAtual, novaSenha, confirmarSenha }),
     }),
 };
