@@ -247,6 +247,25 @@ Depois, utilize o Expo Go para abrir o aplicativo ou execute em um emulador Andr
 - Maven.
 - PostgreSQL.
 
+### Configuração do banco de dados
+
+O projeto utiliza PostgreSQL.
+
+- Crie o banco de dados:
+
+### CREATE DATABASE buxim_chei;
+
+- As configurações estão no arquivo application.properties.
+
+### Configure as seguintes variáveis de ambiente:
+
+DB_URL=jdbc:postgresql://localhost:5433/buxim_chei
+DB_USERNAME=postgres
+DB_PASSWORD=sua_senha
+
+SPOONACULAR_API_KEY=sua_chave_api
+JWT_SECRET=sua_chave_secreta
+
 ### Executar o Back-end
 
 1. Abra o projeto na IDE IntelliJ IDEA.
