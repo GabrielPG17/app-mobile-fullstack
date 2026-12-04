@@ -1,3 +1,4 @@
+
 import Constants from 'expo-constants';
 
 // Detecta automaticamente o IP do computador que está executando o Expo.
@@ -16,12 +17,14 @@ let usuarioAtual = null;
 
 export function salvarUsuario(usuario) {
   const dados = usuario?.usuario ?? usuario?.data ?? usuario;
+
   if (!dados || !dados.token) {
     usuarioAtual = null;
     throw new Error(
       'O login não retornou um token válido. Verifique a resposta do Back-End.'
     );
   }
+
   usuarioAtual = { ...dados, token: dados.token, tipo: 'Bearer' };
 }
 
@@ -53,6 +56,7 @@ const MENSAGENS = {
 
 async function pedir(caminho, opcoes = {}) {
   const usuario = usuarioAtual;
+
   const headers = {
     'Content-Type': 'application/json',
     ...(opcoes.headers ?? {}),
@@ -61,6 +65,7 @@ async function pedir(caminho, opcoes = {}) {
   if (usuario?.id != null) {
     headers['X-Usuario-Id'] = String(usuario.id);
   }
+
   if (usuario?.token) {
     headers.Authorization = `Bearer ${usuario.token}`;
   }
@@ -71,6 +76,7 @@ async function pedir(caminho, opcoes = {}) {
   console.log('Authorization enviado:', !!headers.Authorization);
 
   let resposta;
+
   try {
     resposta = await fetch(`${API_URL}${caminho}`, {
       ...opcoes,
@@ -85,6 +91,7 @@ async function pedir(caminho, opcoes = {}) {
 
   if (!resposta.ok) {
     let corpo = {};
+
     try {
       corpo = await resposta.json();
     } catch {
@@ -99,12 +106,17 @@ async function pedir(caminho, opcoes = {}) {
       MENSAGENS[resposta.status] ??
       `Erro ${resposta.status}.`;
 
-    throw new ErroApi(resposta.status, mensagem, corpo.campos ?? corpo.errors);
+    throw new ErroApi(
+      resposta.status,
+      mensagem,
+      corpo.campos ?? corpo.errors
+    );
   }
 
   if (resposta.status === 204) return undefined;
 
   const texto = await resposta.text();
+
   if (!texto) return undefined;
 
   try {
@@ -120,8 +132,10 @@ export const authService = {
       method: 'POST',
       body: JSON.stringify({ email, senha }),
     });
+
     return resposta?.usuario ?? resposta?.data ?? resposta;
   },
+
   cadastrar: (nome, email, senha, confirmarSenha) =>
     pedir('/api/auth/cadastro', {
       method: 'POST',
@@ -134,21 +148,28 @@ export const receitaService = {
     const dados = await pedir(
       `/api/receitas/buscar?nome=${encodeURIComponent(nome)}`
     );
+
     return dados?.results ?? dados?.data?.results ?? [];
   },
+
   detalhes: (spoonacularId) =>
     pedir(`/api/receitas/${encodeURIComponent(spoonacularId)}`),
+
   listarTodas: () => pedir('/api/receitas/todas'),
+
   criar: (dados) =>
     pedir('/api/receitas', {
       method: 'POST',
       body: JSON.stringify(dados),
     }),
+
   importar: (spoonacularId) =>
     pedir(`/api/receitas/importar/${spoonacularId}`, {
       method: 'POST',
     }),
+
   listarRecentes: () => pedir('/api/receitas/recentes'),
+
   registrarRecente: (receitaId) =>
     pedir('/api/receitas/recentes', {
       method: 'POST',
@@ -162,18 +183,23 @@ export const categoriaService = {
 
 export const planoService = {
   listar: () => pedir('/api/planos'),
+
   buscar: (id) => pedir(`/api/planos/${id}`),
+
   criar: (dados) =>
     pedir('/api/planos', {
       method: 'POST',
       body: JSON.stringify(dados),
     }),
+
   adicionarRefeicao: (planoId, dados) =>
     pedir(`/api/planos/${planoId}/refeicoes`, {
       method: 'POST',
       body: JSON.stringify(dados),
     }),
+
   excluir: (id) => pedir(`/api/planos/${id}`, { method: 'DELETE' }),
+
   removerRefeicao: (planoId, refeicaoId) =>
     pedir(`/api/planos/${planoId}/refeicoes/${refeicaoId}`, {
       method: 'DELETE',
@@ -182,6 +208,7 @@ export const planoService = {
 
 export const perfilService = {
   buscar: () => pedir('/api/perfil/me'),
+
   atualizar: (dados) =>
     pedir('/api/perfil/me', {
       method: 'PUT',
@@ -194,5 +221,49 @@ export const contaService = {
     pedir('/api/conta/alterar-senha', {
       method: 'POST',
       body: JSON.stringify({ senhaAtual, novaSenha, confirmarSenha }),
+    }),
+};
+
+// FAVORITOS
+export const favoritoService = {
+  listar: () => pedir('/api/favoritos'),
+
+  verificar: (receitaId) =>
+    pedir(`/api/favoritos/verificar/${receitaId}`),
+
+  adicionar: (receitaId) =>
+    pedir(`/api/favoritos/${receitaId}`, {
+      method: 'POST',
+    }),
+
+  remover: (receitaId) =>
+    pedir(`/api/favoritos/${receitaId}`, {
+      method: 'DELETE',
+    }),
+};
+
+// AVALIAÇÕES
+export const avaliacaoService = {
+  listar: (receitaId) =>
+    pedir(`/api/receitas/${receitaId}/avaliacoes`),
+
+  media: (receitaId) =>
+    pedir(`/api/receitas/${receitaId}/avaliacoes/media`),
+
+  cadastrar: (receitaId, dados) =>
+    pedir(`/api/receitas/${receitaId}/avaliacoes`, {
+      method: 'POST',
+      body: JSON.stringify(dados),
+    }),
+
+  atualizar: (receitaId, dados) =>
+    pedir(`/api/receitas/${receitaId}/avaliacoes/minha`, {
+      method: 'PUT',
+      body: JSON.stringify(dados),
+    }),
+
+  excluir: (receitaId) =>
+    pedir(`/api/receitas/${receitaId}/avaliacoes/minha`, {
+      method: 'DELETE',
     }),
 };

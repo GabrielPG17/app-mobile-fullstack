@@ -9,6 +9,7 @@ import LoginScreen from '../screens/LoginScreen';
 import CadastroScreen from '../screens/CadastroScreen';
 import HomeScreen from '../screens/HomeScreen';
 import ReceitasScreen from '../screens/ReceitasScreen';
+import FavoritosScreen from '../screens/FavoritosScreen';
 import CategoriasScreen from '../screens/CategoriasScreen';
 import PlanosScreen from '../screens/PlanosScreen';
 import PerfilScreen from '../screens/PerfilScreen';
@@ -47,6 +48,7 @@ function MainTabs() {
           const icons = {
             Inicio: 'home-outline',
             Receitas: 'restaurant-outline',
+            Favoritos: 'heart-outline',
             Categorias: 'grid-outline',
             Planos: 'calendar-outline',
             Perfil: 'person-outline',
@@ -64,6 +66,7 @@ function MainTabs() {
     >
       <Tab.Screen name="Inicio" component={HomeScreen} />
       <Tab.Screen name="Receitas" component={ReceitasScreen} />
+      <Tab.Screen name="Favoritos" component={FavoritosScreen} />
       <Tab.Screen name="Categorias" component={CategoriasScreen} />
       <Tab.Screen name="Planos" component={PlanosScreen} />
       <Tab.Screen name="Perfil" component={PerfilScreen} />
@@ -95,11 +98,13 @@ export default function AppNavigator() {
         name="Principal"
         component={MainTabs}
       />
+
       <Stack.Screen
         name="Categorias"
         component={CategoriasScreen}
         options={{ headerShown: true, title: 'Categorias' }}
       />
+
       <Stack.Screen
         name="Configuracoes"
         component={ConfiguracoesScreen}
