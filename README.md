@@ -36,6 +36,9 @@
 
 ---
 
+### atençao
+- os diagramas estao dentro da pasta /doc dentro da pasta do back-end 
+
 ## 2. Funcionalidades
 
 - Cadastro e login de usuários.
